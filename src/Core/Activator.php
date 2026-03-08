@@ -39,7 +39,7 @@ final class Activator {
 		// Log activation.
 		if ( function_exists( 'wc_get_logger' ) ) {
 			wc_get_logger()->info(
-				'Carticy Checkout Shield activated',
+				'Checkout Shield activated',
 				array( 'source' => 'carticy-checkout-shield' )
 			);
 		}
@@ -56,6 +56,7 @@ final class Activator {
 			'carticy_checkout_shield_whitelisted_ips'   => array(),
 			'carticy_checkout_shield_api_keys'          => array(),
 			'carticy_checkout_shield_blocklist_enabled' => 'yes', // Fraud prevention blocklist.
+			'carticy_checkout_shield_log_level'         => 'basic', // Logging level (off/basic/detailed).
 			StatsService::OPTION_KEY                    => array(), // Daily stats storage.
 		);
 

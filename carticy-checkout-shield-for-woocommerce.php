@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: Carticy Checkout Shield for WooCommerce
+ * Plugin Name: Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing
  * Plugin URI: https://carticy.com/checkout-shield
- * Description: Protects WooCommerce stores from card testing and fake order attacks using stateless bot detection.
- * Version: 1.0.0
+ * Description: Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works instantly with all checkout types.
+ * Version: 1.1.0
  * Author: Carticy
  * Author URI: https://carticy.com
  * License: GPL-2.0-or-later
@@ -45,7 +45,7 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 	carticy_checkoutshield_fs()->set_basename( false, __FILE__ );
 } else {
 	// Plugin constants.
-	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.0.0' );
+	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.1.0' );
 	define( 'CARTICY_CHECKOUT_SHIELD_FILE', __FILE__ );
 	define( 'CARTICY_CHECKOUT_SHIELD_PATH', plugin_dir_path( __FILE__ ) );
 	define( 'CARTICY_CHECKOUT_SHIELD_URL', plugin_dir_url( __FILE__ ) );
@@ -98,7 +98,7 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 		if ( version_compare( PHP_VERSION, '8.0', '<' ) ) {
 			$errors[] = sprintf(
 				/* translators: %s: Required PHP version */
-				__( 'Carticy Checkout Shield requires PHP %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
+				__( 'Checkout Shield requires PHP %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
 				'8.0'
 			);
 		}
@@ -107,21 +107,21 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 		if ( version_compare( get_bloginfo( 'version' ), '6.0', '<' ) ) {
 			$errors[] = sprintf(
 				/* translators: %s: Required WordPress version */
-				__( 'Carticy Checkout Shield requires WordPress %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
+				__( 'Checkout Shield requires WordPress %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
 				'6.0'
 			);
 		}
 
 		// Check if WooCommerce is active.
 		if ( ! class_exists( 'WooCommerce' ) ) {
-			$errors[] = __( 'Carticy Checkout Shield requires WooCommerce to be installed and active.', 'carticy-checkout-shield-for-woocommerce' );
+			$errors[] = __( 'Checkout Shield requires WooCommerce to be installed and active.', 'carticy-checkout-shield-for-woocommerce' );
 		}
 
 		// Check WooCommerce version.
 		if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, '8.0', '<' ) ) {
 			$errors[] = sprintf(
 				/* translators: %s: Required WooCommerce version */
-				__( 'Carticy Checkout Shield requires WooCommerce %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
+				__( 'Checkout Shield requires WooCommerce %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
 				'8.0'
 			);
 		}
@@ -192,6 +192,12 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 
 		// Add settings link at the beginning.
 		array_unshift( $links, $settings_link );
+
+		// Add upgrade link for free users (kept in free version — uses is_paying, not is__premium_only).
+		if ( ! carticy_checkoutshield_fs()->is_paying() ) {
+			$links[] = '<a href="' . esc_url( carticy_checkoutshield_fs()->get_upgrade_url() ) . '" style="color: #00a32a; font-weight: 600;">'
+				. esc_html__( 'Upgrade', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
+		}
 
 		return $links;
 	}

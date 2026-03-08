@@ -157,10 +157,11 @@ final class WhitelistService {
 	 * @return string
 	 */
 	public function get_client_ip(): string {
-		$proxy_support = get_option( self::OPTION_PROXY_SUPPORT, 'no' ) === 'yes';
+		$proxy_mode = get_option( self::OPTION_PROXY_SUPPORT, 'no' );
 
 		// Headers to check, in order of trust priority.
-		$headers = $proxy_support
+		// Both 'yes' (always trust proxy headers) and 'auto' (trust CDN headers) enable proxy support.
+		$headers = ( 'yes' === $proxy_mode || 'auto' === $proxy_mode )
 			? array(
 				'HTTP_CF_CONNECTING_IP',      // Cloudflare.
 				'HTTP_CLIENT_IP',             // Some proxies.

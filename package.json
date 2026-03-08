@@ -1,6 +1,6 @@
 {
   "name": "carticy-checkout-shield-for-woocommerce",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Protects WooCommerce stores from card testing and fake order attacks",
   "private": true,
   "scripts": {

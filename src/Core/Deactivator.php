@@ -28,7 +28,7 @@ final class Deactivator {
 		// Log deactivation.
 		if ( function_exists( 'wc_get_logger' ) ) {
 			wc_get_logger()->info(
-				'Carticy Checkout Shield deactivated',
+				'Checkout Shield deactivated',
 				array( 'source' => 'carticy-checkout-shield' )
 			);
 		}

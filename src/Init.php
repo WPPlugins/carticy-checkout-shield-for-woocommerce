@@ -89,8 +89,8 @@ final class Init {
     private function register_services() : void {
         // Core services - WhitelistService first (no dependencies).
         $this->container->register( WhitelistService::class, static fn(): WhitelistService => new WhitelistService() );
-        // LoggingService depends on WhitelistService for proxy-aware IP detection.
-        $this->container->register( LoggingService::class, fn(): LoggingService => new LoggingService($this->container->get( WhitelistService::class )) );
+        // LoggingService — handles its own proxy-aware IP resolution.
+        $this->container->register( LoggingService::class, static fn(): LoggingService => new LoggingService() );
         $this->container->register( DetectionService::class, fn(): DetectionService => new DetectionService($this->container->get( LoggingService::class )) );
         // Stats service (for daily detection stats tracking).
         $this->container->register( StatsService::class, static fn(): StatsService => new StatsService() );
@@ -113,7 +113,7 @@ final class Init {
         $this->container->register( FrontendHandler::class, static fn(): FrontendHandler => new FrontendHandler() );
         // Admin.
         $this->container->register( SettingsPage::class, fn(): SettingsPage => new SettingsPage($this->container->get( WhitelistService::class )) );
-        $this->container->register( DashboardWidget::class, fn(): DashboardWidget => new DashboardWidget($this->container->get( StatsService::class )) );
+        $this->container->register( DashboardWidget::class, fn(): DashboardWidget => new DashboardWidget($this->container->get( StatsService::class ), $this->container->get( LoggingService::class )) );
         $this->container->register( OrdersColumn::class, fn(): OrdersColumn => new OrdersColumn($this->container->get( OrderAttributionService::class )) );
     }
 
@@ -162,7 +162,7 @@ final class Init {
      * @return string One of: learning, permissive, balanced, strict
      */
     public static function get_mode() : string {
-        return get_option( 'carticy_checkout_shield_mode', 'learning' );
+        return get_option( 'carticy_checkout_shield_mode', 'balanced' );
     }
 
     /**

@@ -1,4 +1,4 @@
-=== Carticy Checkout Shield for WooCommerce ===
+=== Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing ===
 Contributors: carticy, alikhallad
 Donate link: https://alikhallad.com/donations/donation-form/
 Tags: woocommerce, checkout, security, fraud, bot protection
@@ -7,38 +7,53 @@ Tested up to: 6.9
 Requires PHP: 8.0
 WC requires at least: 8.0
 WC tested up to: 10.4.3
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Protect your WooCommerce store from card testing attacks and automated checkout bots using stateless detection.
+Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works instantly with all checkout types.
 
 == Description ==
 
-**Carticy Checkout Shield** stops card testing attacks and fake orders that bypass your CAPTCHA.
+**Checkout Shield** stops fake checkout orders and card testing attacks — the kind that bypass your CAPTCHA.
 
-Card testing bots don't fill out your checkout form. They send requests directly to WooCommerce's Store API, completely skipping any reCAPTCHA or hCaptcha you've set up. That's why CAPTCHA alone doesn't stop them.
+Card testing bots don't fill out your checkout form. They hit your store's checkout API directly, completely skipping any reCAPTCHA or hCaptcha you've set up. That's why CAPTCHA alone doesn't stop them.
 
-This plugin intercepts those API requests and verifies they come from real browser sessions. Automated scripts that can't prove they're human get blocked before WooCommerce processes them.
+This plugin verifies that every checkout request comes from a real browser session. Bots that can't prove they loaded your checkout page get blocked before WooCommerce processes the order.
 
-= Why This Plugin? =
+= Why Store Owners Choose This Plugin =
 
-* **Catches what CAPTCHA misses** - Blocks bots hitting your API directly
-* **Works with any caching** - LiteSpeed, Cloudflare, WP Rocket, W3TC - no conflicts
-* **Zero configuration** - Activate and you're protected
-* **No external services** - Everything runs locally on your server
-* **No performance impact** - Validation adds microseconds, not seconds
+* **Catches what CAPTCHA misses** — blocks bots hitting your checkout API directly
+* **Works with any caching** — LiteSpeed, Cloudflare, WP Rocket, W3TC — no conflicts
+* **Zero configuration** — activate and you're protected
+* **No external services** — everything runs on your server, no subscriptions
+* **No performance impact** — validation adds microseconds, not seconds
 
-= Features =
+= Features (Free) =
 
-* **4 Protection Modes** - Learning, Permissive, Balanced, and Strict
-* **Activity Log** - See blocked attempts with timestamps, reasons, and IPs
-* **IP Whitelist** - Whitelist trusted IPs with CIDR notation support
-* **API Key Authentication** - For headless and custom checkout setups
-* **Proxy Support** - Works behind Cloudflare, load balancers, reverse proxies
-* **Block Checkout Ready** - Supports both classic and block-based checkout
-* **HPOS Compatible** - Works with High-Performance Order Storage
-* **WooCommerce Logging** - Full integration with WooCommerce Status logs
+* **Automatic bot blocking** — works the moment you activate, no setup needed
+* **4 protection levels** — Learning, Permissive, Balanced, and Strict — choose how aggressive you want to be
+* **Dashboard overview** — see blocked vs verified orders at a glance with a 7-day chart
+* **Order status tracking** — know which orders were flagged, passed, or blocked
+* **IP whitelist** — let trusted addresses through, supports CIDR notation
+* **API key authentication** — for headless and custom checkout setups
+* **Works with all checkout types** — classic, block-based, and all payment gateways
+* **HPOS compatible** — works with High-Performance Order Storage
+* **WooCommerce logging** — full integration with WooCommerce Status logs
+
+= Pro Features =
+
+Take control with advanced tools:
+
+* **Smart logging** — choose what gets logged: nothing, blocked attempts only, or everything with full details
+* **Recent blocks feed** — see the last 50 blocked attempts right on your dashboard, with email, payment method, and block reason
+* **Automatic CDN/proxy detection** — correctly identifies visitor IPs behind Cloudflare, Sucuri, or Akamai without manual configuration
+* **Stronger permissive mode** — adds referrer verification on top of session checks for tighter bot detection
+* **Checkout details in logs** — see exactly which email and payment method bots tried to use
+* **Customer blocklist** — block repeat offenders by email, name, address, phone, IP, or postal code
+* **Order block metabox** — add customers to the blocklist directly from any order screen
+
+[Learn more about Pro features](https://carticy.com/plugins/checkout-shield-for-woocommerce/)
 
 == Installation ==
 
@@ -46,7 +61,7 @@ This plugin intercepts those API requests and verifies they come from real brows
 2. Activate the plugin through the 'Plugins' menu in WordPress
 3. That's it. Protection is active immediately.
 
-Optional: Go to WooCommerce → Settings → Advanced → Checkout Shield to adjust settings or view blocked attempts.
+Optional: Go to WooCommerce → Settings → Advanced → Checkout Shield to adjust settings.
 
 = Requirements =
 
@@ -62,7 +77,7 @@ No. Validation happens locally in microseconds. No external API calls, no waitin
 
 = Will this block real customers? =
 
-Very unlikely. The default Balanced mode is tuned to avoid blocking legitimate orders. If you're cautious, start with Learning mode - it logs what would be blocked without actually blocking anyone.
+Very unlikely. The default Balanced mode is tuned to avoid blocking legitimate orders. If you want to be cautious, start with Learning mode — it logs what would be blocked without actually blocking anyone.
 
 = Does it work with Block Checkout? =
 
@@ -78,11 +93,11 @@ Not if you configure it. Add your frontend's server IP to the whitelist, or use 
 
 = Do I still need CAPTCHA? =
 
-Up to you. This plugin catches bots that CAPTCHA misses (the ones hitting your API directly). You can use both, or drop CAPTCHA entirely and reduce checkout friction.
+Up to you. This plugin catches bots that CAPTCHA misses (the ones hitting your API directly). You can use both together, or drop CAPTCHA entirely to reduce checkout friction.
 
 = How do I know it's working? =
 
-Check the Activity Log in the plugin settings. You'll see every blocked attempt with the reason, timestamp, and IP address.
+Check the dashboard widget for a quick overview, or go to WooCommerce → Status → Logs and filter by "carticy-checkout-shield" for detailed logs.
 
 == Screenshots ==
 
@@ -92,13 +107,24 @@ Check the Activity Log in the plugin settings. You'll see every blocked attempt 
 
 == Changelog ==
 
+= 1.1.0 =
+* Default mode changed to Balanced (was Learning)
+* Added smart logging with 3 levels: off, blocks only, and detailed (Pro)
+* Added recent blocks feed on the dashboard showing last 50 blocked attempts (Pro)
+* Added automatic CDN/proxy detection for Cloudflare, Sucuri, and Akamai (Pro)
+* Added enhanced permissive mode with referrer verification (Pro)
+* Added checkout details (email, payment method) in log entries (Pro)
+* Added upgrade prompts for Pro features
+* Improved plugin title and description for better discoverability
+* Removed "Carticy" from user-facing plugin name
+
 = 1.0.0 =
 * Initial release
-* Stateless bot detection with double-submit cookie
+* Bot detection for checkout protection
 * Four protection modes (learning, permissive, balanced, strict)
 * IP whitelist with CIDR support
 * API key authentication for headless checkout
-* Proxy/CDN support (Cloudflare, etc.)
+* Proxy/CDN support
 * WooCommerce logging integration
 * Dashboard statistics widget
 * Orders list shield status column

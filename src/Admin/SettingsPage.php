@@ -93,7 +93,7 @@ final class SettingsPage {
                 'title'    => __( 'Protection Mode', 'carticy-checkout-shield-for-woocommerce' ),
                 'desc'     => __( 'Learning: Monitors traffic without blocking (use to test). Permissive: Only blocks requests missing both security token AND session (very lenient). Balanced: Blocks requests missing security token (recommended). Strict: Blocks if token is missing OR no active shopping session.', 'carticy-checkout-shield-for-woocommerce' ),
                 'id'       => 'carticy_checkout_shield_mode',
-                'default'  => 'learning',
+                'default'  => 'balanced',
                 'type'     => 'select',
                 'class'    => 'wc-enhanced-select',
                 'options'  => array(
@@ -155,6 +155,23 @@ final class SettingsPage {
                 'id'   => 'carticy_checkout_shield_api_keys_section',
             )
         );
+        // Upsell section for free users (kept in free version — uses is_paying, not is__premium_only).
+        if ( !carticy_checkoutshield_fs()->is_paying() ) {
+            $plugin_settings[] = array(
+                'title' => __( 'Want more control?', 'carticy-checkout-shield-for-woocommerce' ),
+                'type'  => 'title',
+                'desc'  => sprintf( 
+                    /* translators: %s: upgrade link */
+                    __( 'Checkout Shield Pro gives you smart logging, automatic CDN detection, stronger permissive mode, checkout details in logs, and a customer blocklist. %s', 'carticy-checkout-shield-for-woocommerce' ),
+                    '<a href="' . esc_url( carticy_checkoutshield_fs()->get_upgrade_url() ) . '">' . esc_html__( 'Upgrade to Pro &rarr;', 'carticy-checkout-shield-for-woocommerce' ) . '</a>'
+                 ),
+                'id'    => 'carticy_checkout_shield_upsell_section',
+            );
+            $plugin_settings[] = array(
+                'type' => 'sectionend',
+                'id'   => 'carticy_checkout_shield_upsell_section',
+            );
+        }
         return $plugin_settings;
     }
 
@@ -253,6 +270,49 @@ final class SettingsPage {
 			</td>
 		</tr>
 		<?php 
+    }
+
+    /**
+     * Detect if the current request is coming through a known proxy/CDN.
+     *
+     * @return string Detected proxy name or empty string.
+     */
+    public static function detect_proxy() : string {
+        // phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+        if ( !empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
+            return 'Cloudflare';
+        }
+        if ( !empty( $_SERVER['HTTP_X_SUCURI_CLIENTIP'] ) ) {
+            return 'Sucuri';
+        }
+        if ( !empty( $_SERVER['HTTP_TRUE_CLIENT_IP'] ) ) {
+            return 'Akamai';
+        }
+        if ( !empty( $_SERVER['HTTP_X_REAL_IP'] ) ) {
+            return 'Reverse Proxy (X-Real-IP)';
+        }
+        if ( !empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+            return 'Proxy (X-Forwarded-For)';
+        }
+        // phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+        return '';
+    }
+
+    /**
+     * Get proxy detection description for settings display.
+     *
+     * @return string HTML description with detection result.
+     */
+    private function get_proxy_detection_desc() : string {
+        $detected = self::detect_proxy();
+        if ( $detected ) {
+            return sprintf( '<strong style="color:#00a32a;">&#10003; %s</strong>', sprintf( 
+                /* translators: %s: detected proxy/CDN name */
+                esc_html__( 'Detected: %s', 'carticy-checkout-shield-for-woocommerce' ),
+                esc_html( $detected )
+             ) );
+        }
+        return esc_html__( 'No proxy/CDN detected on this request.', 'carticy-checkout-shield-for-woocommerce' );
     }
 
     /**
