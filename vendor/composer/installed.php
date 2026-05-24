@@ -3,7 +3,7 @@
         'name' => 'carticy/checkout-shield',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => '0c2bb940134da0a60754c32b1e9869f4a087c928',
+        'reference' => '37a988e5b8a76d0d7b9f1aa292e48c3cf0d104a7',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'carticy/checkout-shield' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => '0c2bb940134da0a60754c32b1e9869f4a087c928',
+            'reference' => '37a988e5b8a76d0d7b9f1aa292e48c3cf0d104a7',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

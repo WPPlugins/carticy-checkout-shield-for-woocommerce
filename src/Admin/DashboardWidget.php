@@ -347,10 +347,10 @@ final class DashboardWidget {
             echo esc_html( human_time_diff( $block['time'], time() ) );
             ?></td>
 							<td><?php 
-            echo esc_html( ( !empty( $block['email'] ) ? $block['email'] : "\\u2014" ) );
+            echo esc_html( ( !empty( $block['email'] ) ? $block['email'] : "—" ) );
             ?></td>
 							<td><?php 
-            echo esc_html( ( !empty( $block['payment_method'] ) ? $block['payment_method'] : "\\u2014" ) );
+            echo esc_html( ( !empty( $block['payment_method'] ) ? $block['payment_method'] : "—" ) );
             ?></td>
 							<td><span class="ccs-reason-badge"><?php 
             echo esc_html( $block['reason'] );

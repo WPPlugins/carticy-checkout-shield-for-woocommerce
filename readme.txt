@@ -3,11 +3,11 @@ Contributors: carticy, alikhallad
 Donate link: https://alikhallad.com/donations/donation-form/
 Tags: woocommerce, checkout, security, fraud, bot protection
 Requires at least: 6.0
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 8.0
 WC requires at least: 8.0
 WC tested up to: 10.4.3
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,13 +45,13 @@ This plugin verifies that every checkout request comes from a real browser sessi
 
 Take control with advanced tools:
 
-* **Smart logging** — choose what gets logged: nothing, blocked attempts only, or everything with full details
-* **Recent blocks feed** — see the last 50 blocked attempts right on your dashboard, with email, payment method, and block reason
-* **Automatic CDN/proxy detection** — correctly identifies visitor IPs behind Cloudflare, Sucuri, or Akamai without manual configuration
-* **Stronger permissive mode** — adds referrer verification on top of session checks for tighter bot detection
-* **Checkout details in logs** — see exactly which email and payment method bots tried to use
+* **3-level logging control** — turn logging off, log blocked attempts only, or log everything
+* **Recent blocks feed** — last 50 blocked attempts on your dashboard with email, payment method, and reason
+* **Automatic CDN/proxy detection** — identifies real visitor IPs behind Cloudflare, Sucuri, or Akamai
+* **Stronger permissive mode** — tighter bot detection with referrer verification
+* **Checkout details in logs** — see which email and payment method bots tried to use
 * **Customer blocklist** — block repeat offenders by email, name, address, phone, IP, or postal code
-* **Order block metabox** — add customers to the blocklist directly from any order screen
+* **One-click order blocking** — block a customer directly from any order screen
 
 [Learn more about Pro features](https://carticy.com/plugins/checkout-shield-for-woocommerce/)
 
@@ -107,6 +107,9 @@ Check the dashboard widget for a quick overview, or go to WooCommerce → Status
 
 == Changelog ==
 
+= 1.1.1 =
+* Fixed unescaped Unicode characters appearing as raw escape sequences in admin labels and placeholders (Pro)
+
 = 1.1.0 =
 * Default mode changed to Balanced (was Learning)
 * Added smart logging with 3 levels: off, blocks only, and detailed (Pro)
@@ -114,6 +117,7 @@ Check the dashboard widget for a quick overview, or go to WooCommerce → Status
 * Added automatic CDN/proxy detection for Cloudflare, Sucuri, and Akamai (Pro)
 * Added enhanced permissive mode with referrer verification (Pro)
 * Added checkout details (email, payment method) in log entries (Pro)
+* Added one-click order blocking from any order screen (Pro)
 * Added upgrade prompts for Pro features
 * Improved plugin title and description for better discoverability
 * Removed "Carticy" from user-facing plugin name
