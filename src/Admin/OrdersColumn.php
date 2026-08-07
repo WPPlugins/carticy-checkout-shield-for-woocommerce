@@ -130,6 +130,7 @@ final class OrdersColumn {
 
 		$labels = array(
 			'passed'   => __( 'Passed', 'carticy-checkout-shield-for-woocommerce' ),
+			'excused'  => __( 'Not checked', 'carticy-checkout-shield-for-woocommerce' ),
 			'blocked'  => __( 'Blocked', 'carticy-checkout-shield-for-woocommerce' ),
 			'bypassed' => __( 'Bypassed', 'carticy-checkout-shield-for-woocommerce' ),
 			'learning' => __( 'Learning', 'carticy-checkout-shield-for-woocommerce' ),
@@ -137,6 +138,7 @@ final class OrdersColumn {
 
 		$icons = array(
 			'passed'   => '✓',
+			'excused'  => '○',
 			'blocked'  => '✕',
 			'bypassed' => '↷',
 			'learning' => '◐',
@@ -198,6 +200,10 @@ final class OrdersColumn {
 			.ccs-column-badge--passed {
 				background: #d6f4e9;
 				color: #00a32a;
+			}
+			.ccs-column-badge--excused {
+				background: #f0f0f1;
+				color: #646970;
 			}
 			.ccs-column-badge--blocked {
 				background: #f8e8e8;

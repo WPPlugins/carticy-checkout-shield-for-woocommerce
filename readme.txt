@@ -3,15 +3,15 @@ Contributors: carticy, alikhallad
 Donate link: https://alikhallad.com/donations/donation-form/
 Tags: woocommerce, checkout, security, fraud, bot protection
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 8.0
 WC requires at least: 8.0
 WC tested up to: 10.4.3
-Stable tag: 1.1.1
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works instantly with all checkout types.
+Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works with classic and block checkout.
 
 == Description ==
 
@@ -25,13 +25,14 @@ This plugin verifies that every checkout request comes from a real browser sessi
 
 * **Catches what CAPTCHA misses** — blocks bots hitting your checkout API directly
 * **Works with any caching** — LiteSpeed, Cloudflare, WP Rocket, W3TC — no conflicts
-* **Zero configuration** — activate and you're protected
+* **Nothing to configure** — no rules to write and no thresholds to tune
+* **Never blocks your customers by mistake** — it checks that your checkout is working before it blocks anything, and stands down if that ever stops being true
 * **No external services** — everything runs on your server, no subscriptions
-* **No performance impact** — validation adds microseconds, not seconds
+* **Adds milliseconds** — the check is local, with no third-party call to wait on
 
 = Features (Free) =
 
-* **Automatic bot blocking** — works the moment you activate, no setup needed
+* **Automatic bot blocking** — no rules to configure; it arms itself once it has seen one checkout on your store work
 * **4 protection levels** — Learning, Permissive, Balanced, and Strict — choose how aggressive you want to be
 * **Dashboard overview** — see blocked vs verified orders at a glance with a 7-day chart
 * **Order status tracking** — know which orders were flagged, passed, or blocked
@@ -59,7 +60,13 @@ Take control with advanced tools:
 
 1. Upload the plugin files to `/wp-content/plugins/carticy-checkout-shield-for-woocommerce/`
 2. Activate the plugin through the 'Plugins' menu in WordPress
-3. That's it. Protection is active immediately.
+3. Open your own checkout page and submit it once
+
+That third step is what arms it. Until one checkout on your store has been seen
+working, nothing is blocked — that is deliberate, so that switching protection on
+can never turn every customer away. The order does not have to complete; a
+submission that WooCommerce rejects for any other reason still arms it. Your
+dashboard says which of the two states the store is in.
 
 Optional: Go to WooCommerce → Settings → Advanced → Checkout Shield to adjust settings.
 
@@ -77,7 +84,19 @@ No. Validation happens locally in microseconds. No external API calls, no waitin
 
 = Will this block real customers? =
 
-Very unlikely. The default Balanced mode is tuned to avoid blocking legitimate orders. If you want to be cautious, start with Learning mode — it logs what would be blocked without actually blocking anyone.
+It is built so it cannot. Before blocking anything it waits until it has seen a
+checkout on your store carry its proof successfully, and if that ever stops
+happening — a theme update, a caching layer serving a stored checkout page — it
+pauses blocking on its own and tells you, rather than turning customers away. If
+you still want to watch first, Learning mode logs what would be blocked without
+blocking anyone.
+
+= I sent a test bot request and it went through. Is it broken? =
+
+Almost certainly not. Protection stays inactive until one checkout on your store
+has been seen working, so a test request sent before that will pass. Open your
+own checkout page and submit it once, then try your test again. Your dashboard
+says which state the store is in.
 
 = Does it work with Block Checkout? =
 
@@ -97,7 +116,14 @@ Up to you. This plugin catches bots that CAPTCHA misses (the ones hitting your A
 
 = How do I know it's working? =
 
-Check the dashboard widget for a quick overview, or go to WooCommerce → Status → Logs and filter by "carticy-checkout-shield" for detailed logs.
+The dashboard widget is the quick answer. It tells you whether protection is
+armed yet, and counts what happened: blocked, passed, and not checked. "Not
+checked" means a submission was let through because the check was not yet
+trustworthy — it is separated from "passed" on purpose, so a bot-shaped request
+is never counted as a happy customer.
+
+For the detail behind any of it, go to WooCommerce → Status → Logs and filter by
+"carticy-checkout-shield".
 
 == Screenshots ==
 
@@ -106,6 +132,22 @@ Check the dashboard widget for a quick overview, or go to WooCommerce → Status
 3. Orders column - View shield status for each order
 
 == Changelog ==
+
+= 1.2.1 =
+* For new stores, the dashboard widget now says when protection is not blocking immediately. It waits until it has seen one checkout on your store work before it blocks anything.
+* Added a separate "not checked" count.
+* Clearer setup instructions.
+
+= 1.2.0 =
+* Stronger bot detection: checkout proof is now issued and signed by your site rather than created in the browser
+* Fewer false positives — cookie-blocking browsers, a second checkout tab, a page left open, and JavaScript errors elsewhere on the page no longer stop a genuine order
+* Protection now calibrates itself and pauses automatically if proof stops reaching your checkout, resuming on its own
+* Added an admin notice whenever protection pauses, so it is never off without you knowing
+* Improved Strict and Permissive modes, with clearer descriptions in settings
+* Paying for an order from an emailed payment link now works in every mode
+* Lighter checkout page: removed a redundant client-side watcher and a duplicate hidden field
+* Blocked attempts now report what the submission was missing, and the dashboard stores only the details it displays
+* Improved reliability on newly installed sites and restored backups
 
 = 1.1.1 =
 * Fixed unescaped Unicode characters appearing as raw escape sequences in admin labels and placeholders (Pro)

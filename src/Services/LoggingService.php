@@ -67,7 +67,7 @@ final class LoggingService {
 		// Off = no logging at all, but still record blocks for dashboard visibility.
 		if ( 'off' === $level ) {
 			if ( ! $validation_passed ) {
-				$this->record_recent_block( $origin, $context, $checkout_data );
+				$this->record_recent_block( $context, $checkout_data );
 			}
 			return;
 		}
@@ -76,7 +76,7 @@ final class LoggingService {
 		if ( 'basic' === $level ) {
 			if ( ! $validation_passed ) {
 				$this->log_basic_block( $origin, $context, $checkout_data );
-				$this->record_recent_block( $origin, $context, $checkout_data );
+				$this->record_recent_block( $context, $checkout_data );
 			}
 			return;
 		}
@@ -85,7 +85,7 @@ final class LoggingService {
 		$this->log_detailed( $origin, $status, $context, $checkout_data );
 
 		if ( ! $validation_passed ) {
-			$this->record_recent_block( $origin, $context, $checkout_data );
+			$this->record_recent_block( $context, $checkout_data );
 		}
 	}
 
@@ -168,11 +168,16 @@ final class LoggingService {
 	/**
 	 * Record a blocked request to the recent-blocks transient for dashboard display.
 	 *
-	 * @param string $origin        Checkout origin.
-	 * @param array  $context       Detection context.
-	 * @param array  $checkout_data Checkout data.
+	 * Carries exactly the four columns the dashboard feed renders and nothing
+	 * else. This writes a transient on every blocked request, which is the hot
+	 * path of the flood this plugin exists to absorb, and a visitor IP no screen
+	 * displays would be personal data retained for no purpose. The full detection
+	 * context reaches WooCommerce's own log through log_detailed().
+	 *
+	 * @param array $context       Detection context.
+	 * @param array $checkout_data Checkout data.
 	 */
-	private function record_recent_block( string $origin, array $context, array $checkout_data ): void {
+	private function record_recent_block( array $context, array $checkout_data ): void {
 		$blocks = get_transient( self::RECENT_BLOCKS_KEY );
 		if ( ! is_array( $blocks ) ) {
 			$blocks = array();
@@ -180,16 +185,9 @@ final class LoggingService {
 
 		$entry = array(
 			'time'           => time(),
-			'origin'         => $origin,
-			'ip'             => $this->get_client_ip( true ),
 			'email'          => $checkout_data['email'] ?? '',
 			'payment_method' => $checkout_data['payment_method'] ?? '',
 			'reason'         => $this->get_block_reason( $context ),
-			'user_agent'     => $this->get_user_agent(),
-			'has_cookie'     => $context['has_cookie'] ?? false,
-			'has_submitted'  => $context['has_submitted'] ?? false,
-			'has_session'    => $context['has_session'] ?? false,
-			'referrer'       => $context['referrer'] ?? false,
 		);
 
 		// Prepend (newest first) and trim to max.
@@ -217,6 +215,12 @@ final class LoggingService {
 	/**
 	 * Determine a human-readable block reason from detection context.
 	 *
+	 * Reports the verdict the server actually reached. It used to report on the
+	 * cookie — "no_cookie", "token_mismatch" — which described a comparison
+	 * that no longer decides anything, and told a store owner a shopper had
+	 * been stopped for something the shopper's browser did rather than for
+	 * what the submission actually lacked.
+	 *
 	 * @param array $context Detection context.
 	 * @return string Block reason code.
 	 */
@@ -224,19 +228,17 @@ final class LoggingService {
 		if ( ! empty( $context['strict_session_required'] ) ) {
 			return 'no_session(strict)';
 		}
-		if ( empty( $context['has_cookie'] ) && empty( $context['has_submitted'] ) ) {
-			return 'no_token';
+
+		switch ( $context['verdict'] ?? '' ) {
+			case TokenService::VERDICT_ABSENT:
+				return 'no_token';
+			case TokenService::VERDICT_EXPIRED:
+				return 'expired_token';
+			case TokenService::VERDICT_FORGED:
+				return 'forged_token';
+			default:
+				return 'unknown';
 		}
-		if ( empty( $context['has_cookie'] ) ) {
-			return 'no_cookie';
-		}
-		if ( empty( $context['has_submitted'] ) ) {
-			return 'no_header';
-		}
-		if ( empty( $context['double_submit'] ) ) {
-			return 'token_mismatch';
-		}
-		return 'unknown';
 	}
 
 	/**

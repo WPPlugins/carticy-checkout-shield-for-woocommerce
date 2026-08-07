@@ -8,6 +8,7 @@
 declare (strict_types = 1);
 namespace Carticy\CheckoutShield\Admin;
 
+use Carticy\CheckoutShield\Services\PlantHealthService;
 use Carticy\CheckoutShield\Services\WhitelistService;
 if ( !defined( 'ABSPATH' ) ) {
     exit;
@@ -24,12 +25,40 @@ final class SettingsPage {
     private WhitelistService $whitelist_service;
 
     /**
+     * Tracks whether proof has verified on any checkout surface yet.
+     *
+     * @var PlantHealthService
+     */
+    private PlantHealthService $plant_health;
+
+    /**
      * Constructor.
      *
-     * @param WhitelistService $whitelist_service Whitelist service instance.
+     * @param WhitelistService   $whitelist_service Whitelist service instance.
+     * @param PlantHealthService $plant_health      Plant health service instance.
      */
-    public function __construct( WhitelistService $whitelist_service ) {
+    public function __construct( WhitelistService $whitelist_service, PlantHealthService $plant_health ) {
         $this->whitelist_service = $whitelist_service;
+        $this->plant_health = $plant_health;
+    }
+
+    /**
+     * Section intro, which says whether anything is actually being blocked.
+     *
+     * The mode dropdown below reads as the whole answer, and it is not: nothing
+     * is enforced on a checkout surface until proof has verified there once, so
+     * a store can sit on "Balanced" and block nothing. Saying which of the two
+     * states this store is in is the difference between a working plugin and one
+     * the owner concludes is broken after a test request goes through.
+     *
+     * @return string
+     */
+    private function intro_description() : string {
+        $intro = __( 'Protect your checkout from card testing attacks and automated bots.', 'carticy-checkout-shield-for-woocommerce' );
+        if ( $this->plant_health->has_armed_surface() ) {
+            return $intro;
+        }
+        return $intro . '<br><strong>' . esc_html__( 'Not blocking yet.', 'carticy-checkout-shield-for-woocommerce' ) . '</strong> ' . esc_html__( 'Protection waits until it has seen one checkout on this store carry its proof, so that turning it on can never reject every customer. Open your checkout page and submit it once to arm it. No order needs to complete.', 'carticy-checkout-shield-for-woocommerce' );
     }
 
     /**
@@ -79,7 +108,7 @@ final class SettingsPage {
             array(
                 'title' => __( 'Checkout Shield Settings', 'carticy-checkout-shield-for-woocommerce' ),
                 'type'  => 'title',
-                'desc'  => __( 'Protect your checkout from card testing attacks and automated bots.', 'carticy-checkout-shield-for-woocommerce' ),
+                'desc'  => $this->intro_description(),
                 'id'    => 'carticy_checkout_shield_section',
             ),
             array(
@@ -91,7 +120,7 @@ final class SettingsPage {
             ),
             array(
                 'title'    => __( 'Protection Mode', 'carticy-checkout-shield-for-woocommerce' ),
-                'desc'     => __( 'Learning: Monitors traffic without blocking (use to test). Permissive: Only blocks requests missing both security token AND session (very lenient). Balanced: Blocks requests missing security token (recommended). Strict: Blocks if token is missing OR no active shopping session.', 'carticy-checkout-shield-for-woocommerce' ),
+                'desc'     => __( 'Learning: Monitors traffic without blocking (use to test). Permissive: Lets a failed check through when the shopper has a cart, so only requests with neither proof nor a cart are blocked (very lenient). Balanced: Blocks requests missing valid proof (recommended). Strict: Balanced, and also blocks a submission whose cart is known to be empty. On the block checkout the cart cannot be read this early, so Strict behaves as Balanced there and WooCommerce rejects the empty cart itself.', 'carticy-checkout-shield-for-woocommerce' ),
                 'id'       => 'carticy_checkout_shield_mode',
                 'default'  => 'balanced',
                 'type'     => 'select',

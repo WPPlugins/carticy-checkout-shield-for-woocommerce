@@ -1,9 +1,14 @@
 /**
  * Carticy Checkout Shield - Client-side protection script.
  *
- * Implements the double-submit cookie pattern for bot detection.
- * This script generates a token, sets it as a cookie, and ensures
- * it's submitted with checkout requests via hidden field or header.
+ * Carries the proof token this site issued into checkout requests the server
+ * cannot render a field into. That is one case: the Block Checkout, which
+ * submits to the Store API and so needs the token as a request header.
+ *
+ * The token is minted and signed on the server. This script never creates one:
+ * a value invented by the page proves nothing to the server that verifies it,
+ * and the classic checkout form carries the proof server-rendered, so nothing
+ * here is load-bearing for a shopper whose JavaScript fails.
  *
  * @package Carticy\CheckoutShield
  */
@@ -18,43 +23,50 @@
 	};
 
 	/**
-	 * Generate a cryptographically random token.
-	 * Uses crypto.getRandomValues for security.
+	 * Read the proof token this site issued for the current visitor.
 	 *
-	 * @return {string} 32-character hex token.
+	 * The server plants the token and hands it over in the localized config;
+	 * the cookie is only a fallback for a cached document whose inline config
+	 * went stale. The token is no longer generated here, because a value this
+	 * page invents proves nothing to the server that has to verify it.
+	 *
+	 * @return {string} The token, or an empty string.
 	 */
-	function generateToken() {
-		var array = new Uint8Array(16);
-		crypto.getRandomValues(array);
-		return Array.from(array, function(byte) {
-			return byte.toString(16).padStart(2, '0');
-		}).join('');
+	function getToken() {
+		if (config.token) {
+			return config.token;
+		}
+
+		var prefix = config.cookieName + '=';
+		var cookies = document.cookie ? document.cookie.split(';') : [];
+		for (var i = 0; i < cookies.length; i++) {
+			var cookie = cookies[i].trim();
+			if (cookie.indexOf(prefix) === 0) {
+				return decodeURIComponent(cookie.slice(prefix.length));
+			}
+		}
+
+		return '';
 	}
 
 	/**
-	 * Set a cookie with the given name and value.
+	 * Put the token in the classic checkout form.
 	 *
-	 * @param {string} name  Cookie name.
-	 * @param {string} value Cookie value.
-	 */
-	function setCookie(name, value) {
-		var secure = location.protocol === 'https:' ? '; Secure' : '';
-		// SameSite=Lax allows cross-site top-level GET navigations (PayPal returns).
-		document.cookie = name + '=' + value + '; path=/; SameSite=Lax' + secure;
-	}
-
-	/**
-	 * Inject hidden field into checkout form.
+	 * A fallback, not the main path: the server renders this field itself on
+	 * two standard hooks, and this only matters on a theme that renders
+	 * neither. Classic selectors only. The Block Checkout is deliberately not
+	 * covered, because it never submits its form -- React intercepts the
+	 * submit and posts JSON to the Store API, so a hidden input inside it is
+	 * never transmitted and the header below is the only thing carrying proof
+	 * on that surface.
 	 *
 	 * @param {string} token The token value.
 	 */
 	function injectHiddenField(token) {
-		// Multiple selectors for different checkout form structures.
 		var selectors = [
 			'form.checkout',
 			'form.woocommerce-checkout',
-			'form#checkout',
-			'.wc-block-checkout form'
+			'form#checkout'
 		];
 
 		selectors.forEach(function(selector) {
@@ -75,29 +87,11 @@
 	}
 
 	/**
-	 * Set up MutationObserver to handle dynamically loaded forms.
+	 * Send the token as a request header on Store API calls.
 	 *
-	 * @param {string} token The token value.
-	 */
-	function observeForForms(token) {
-		if (typeof MutationObserver === 'undefined') {
-			return;
-		}
-
-		var observer = new MutationObserver(function(mutations) {
-			mutations.forEach(function() {
-				injectHiddenField(token);
-			});
-		});
-
-		observer.observe(document.body, {
-			childList: true,
-			subtree: true
-		});
-	}
-
-	/**
-	 * Set up wp.apiFetch middleware for Block Checkout.
+	 * This is the whole client-side contribution on the Block Checkout, and it
+	 * is load-bearing there: with the header withheld the same submission is
+	 * rejected as unproven.
 	 *
 	 * @param {string} token The token value.
 	 */
@@ -121,27 +115,26 @@
 	 * Initialize the checkout shield.
 	 */
 	function init() {
-		// Generate token.
-		var token = generateToken();
+		var token = getToken();
+		if (!token) {
+			// Nothing to mirror. The server-rendered field still carries the
+			// proof on classic checkout, so this is not a failure.
+			return;
+		}
 
-		// Set cookie.
-		setCookie(config.cookieName, token);
-
-		// Inject hidden field into existing forms.
-		injectHiddenField(token);
-
-		// Set up observer for dynamically loaded forms.
-		observeForForms(token);
-
-		// Set up wp.apiFetch middleware for Block Checkout.
 		setupApiFetchMiddleware(token);
 
-		// Re-inject on popular AJAX events.
-		document.addEventListener('updated_checkout', function() {
-			injectHiddenField(token);
-		});
+		if ('blocks' === config.checkoutType) {
+			return;
+		}
 
-		// Handle jQuery trigger if available.
+		injectHiddenField(token);
+
+		// WooCommerce refreshes the classic review-order fragment over AJAX.
+		// The refreshed markup is rendered server-side and already carries the
+		// field, so this only re-covers the fallback case above. jQuery only:
+		// updated_checkout is a jQuery-triggered custom event, and a native
+		// addEventListener handler is never called for one.
 		if (typeof jQuery !== 'undefined') {
 			jQuery(document.body).on('updated_checkout', function() {
 				injectHiddenField(token);

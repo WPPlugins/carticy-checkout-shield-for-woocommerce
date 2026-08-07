@@ -2,50 +2,52 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing 1.1.1\n"
+"Project-Id-Version: Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing 1.2.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/carticy-checkout-shield-for-woocommerce\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-05-24T09:19:00+00:00\n"
+"POT-Creation-Date: 2026-08-07T08:54:08+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.10.0\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: carticy-checkout-shield-for-woocommerce\n"
 
 #. Plugin Name of the plugin
-#: C:\wamp64\www\woo\wp-content\plugins\carticy-checkout-shield-for-woocommerce\carticy-checkout-shield-for-woocommerce.php
+#: carticy-checkout-shield-for-woocommerce.php
 msgid "Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: C:\wamp64\www\woo\wp-content\plugins\carticy-checkout-shield-for-woocommerce\carticy-checkout-shield-for-woocommerce.php
+#: carticy-checkout-shield-for-woocommerce.php
 msgid "https://carticy.com/checkout-shield"
 msgstr ""
 
 #. Description of the plugin
-#: C:\wamp64\www\woo\wp-content\plugins\carticy-checkout-shield-for-woocommerce\carticy-checkout-shield-for-woocommerce.php
+#: carticy-checkout-shield-for-woocommerce.php
 msgid "Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works instantly with all checkout types."
 msgstr ""
 
 #. Author of the plugin
-#: C:\wamp64\www\woo\wp-content\plugins\carticy-checkout-shield-for-woocommerce\carticy-checkout-shield-for-woocommerce.php
+#: carticy-checkout-shield-for-woocommerce.php
 msgid "Carticy"
 msgstr ""
 
 #. Author URI of the plugin
-#: C:\wamp64\www\woo\wp-content\plugins\carticy-checkout-shield-for-woocommerce\carticy-checkout-shield-for-woocommerce.php
+#: carticy-checkout-shield-for-woocommerce.php
 msgid "https://carticy.com"
 msgstr ""
 
 #. translators: %s: Required PHP version
 #: carticy-checkout-shield-for-woocommerce.php:103
+#, php-format
 msgid "Checkout Shield requires PHP %s or higher."
 msgstr ""
 
 #. translators: %s: Required WordPress version
 #: carticy-checkout-shield-for-woocommerce.php:112
+#, php-format
 msgid "Checkout Shield requires WordPress %s or higher."
 msgstr ""
 
@@ -55,11 +57,12 @@ msgstr ""
 
 #. translators: %s: Required WooCommerce version
 #: carticy-checkout-shield-for-woocommerce.php:126
+#, php-format
 msgid "Checkout Shield requires WooCommerce %s or higher."
 msgstr ""
 
 #: carticy-checkout-shield-for-woocommerce.php:193
-#: src/Admin/DashboardWidget.php:224
+#: src/Admin/DashboardWidget.php:284
 msgid "Settings"
 msgstr ""
 
@@ -67,102 +70,128 @@ msgstr ""
 msgid "Upgrade"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:73
-#: src/Admin/SettingsPage.php:66
-msgid "Checkout Shield"
+#: src/Admin/DashboardWidget.php:88
+msgid "Not blocking yet"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:115
-#: src/Admin/DashboardWidget.php:190
-#: src/Admin/OrdersColumn.php:133
-#: src/FraudPrevention/OrderBlockMetabox.php:177
-#: src/Services/OrderAttributionService.php:182
-msgid "Blocked"
+#: src/Admin/DashboardWidget.php:90
+msgid "Protection waits until it has seen one checkout on this store carry its proof, so that turning it on can never reject every customer. Until then nothing is blocked, including test requests."
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:116
-#: src/Admin/DashboardWidget.php:194
-#: src/Admin/OrdersColumn.php:132
-#: src/Services/OrderAttributionService.php:181
-msgid "Passed"
-msgstr ""
-
-#: src/Admin/DashboardWidget.php:117
-#: src/Admin/DashboardWidget.php:198
-#: src/Admin/OrdersColumn.php:135
-#: src/Services/OrderAttributionService.php:184
-msgid "Learning"
+#: src/Admin/DashboardWidget.php:93
+msgid "Open your checkout page and submit it once. That arms it, and no order needs to complete."
 msgstr ""
 
 #: src/Admin/DashboardWidget.php:118
-#: src/Admin/DashboardWidget.php:202
+#: src/Admin/SettingsPage.php:98
+msgid "Checkout Shield"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:161
+#: src/Admin/DashboardWidget.php:246
 #: src/Admin/OrdersColumn.php:134
-#: src/Services/OrderAttributionService.php:183
+#: src/FraudPrevention/OrderBlockMetabox.php:177
+msgid "Blocked"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:162
+#: src/Admin/DashboardWidget.php:250
+#: src/Admin/OrdersColumn.php:132
+msgid "Passed"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:163
+#: src/Admin/DashboardWidget.php:254
+#: src/Admin/OrdersColumn.php:133
+msgid "Not checked"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:164
+#: src/Admin/DashboardWidget.php:258
+#: src/Admin/OrdersColumn.php:136
+msgid "Learning"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:165
+#: src/Admin/DashboardWidget.php:262
+#: src/Admin/OrdersColumn.php:135
 msgid "Bypassed"
 msgstr ""
 
 #. translators: %d: number of blocked requests
-#: src/Admin/DashboardWidget.php:134
+#: src/Admin/DashboardWidget.php:182
+#, php-format
 msgid "%d blocked"
 msgid_plural "%d blocked"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of passed requests
-#: src/Admin/DashboardWidget.php:141
+#: src/Admin/DashboardWidget.php:189
+#, php-format
 msgid "%d passed"
 msgid_plural "%d passed"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %d: number of submissions let through without a usable check
+#: src/Admin/DashboardWidget.php:196
+#, php-format
+msgid "%d not checked"
+msgid_plural "%d not checked"
+msgstr[0] ""
+msgstr[1] ""
+
 #. translators: %d: number of learning requests
-#: src/Admin/DashboardWidget.php:148
+#: src/Admin/DashboardWidget.php:203
+#, php-format
 msgid "%d learning"
 msgid_plural "%d learning"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of bypassed requests
-#: src/Admin/DashboardWidget.php:155
+#: src/Admin/DashboardWidget.php:210
+#, php-format
 msgid "%d bypassed"
 msgid_plural "%d bypassed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/DashboardWidget.php:160
+#: src/Admin/DashboardWidget.php:215
 msgid "No activity"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:217
+#: src/Admin/DashboardWidget.php:277
 msgid "Mode:"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:228
+#: src/Admin/DashboardWidget.php:288
 msgid "View Logs"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:233
+#: src/Admin/DashboardWidget.php:293
 msgid "Unlock Pro Features"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:252
+#: src/Admin/DashboardWidget.php:312
 msgid "Recent Blocks"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:256
+#: src/Admin/DashboardWidget.php:316
 msgid "Time"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:257
+#: src/Admin/DashboardWidget.php:317
 #: src/FraudPrevention/BlocklistService.php:394
 msgid "Email"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:258
+#: src/Admin/DashboardWidget.php:318
 msgid "Payment"
 msgstr ""
 
-#: src/Admin/DashboardWidget.php:259
+#: src/Admin/DashboardWidget.php:319
 #: src/FraudPrevention/BlocklistAdminPage.php:119
 #: src/FraudPrevention/BlocklistAdminPage.php:158
 msgid "Reason"
@@ -177,218 +206,251 @@ msgid "No shield data"
 msgstr ""
 
 #. translators: 1: Status label, 2: Checkout origin
-#: src/Admin/OrdersColumn.php:151
+#: src/Admin/OrdersColumn.php:153
+#, php-format
 msgid "%1$s via %2$s"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:88
-msgid "Checkout Shield Settings"
+#: src/Admin/PlantHealthNotice.php:75
+msgid "Carticy Checkout Shield has paused blocking"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:90
+#. translators: %s: comma-separated checkout surface names.
+#: src/Admin/PlantHealthNotice.php:79
+#, php-format
+msgid "Checkout submissions on %s have stopped carrying their proof, and none has verified for hours. Rather than turn every customer away, blocking is paused on that checkout until one succeeds again."
+msgstr ""
+
+#: src/Admin/PlantHealthNotice.php:83
+msgid "This usually means a theme update, a caching layer serving a stored checkout page, or another plugin removing the field. It clears itself as soon as one checkout verifies, with nothing for you to switch back on."
+msgstr ""
+
+#: src/Admin/PlantHealthNotice.php:95
+msgid "the block checkout"
+msgstr ""
+
+#: src/Admin/PlantHealthNotice.php:99
+msgid "the classic checkout"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:61
 msgid "Protect your checkout from card testing attacks and automated bots."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:94
+#: src/Admin/SettingsPage.php:67
+msgid "Not blocking yet."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:68
+msgid "Protection waits until it has seen one checkout on this store carry its proof, so that turning it on can never reject every customer. Open your checkout page and submit it once to arm it. No order needs to complete."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:120
+msgid "Checkout Shield Settings"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:126
 msgid "Enable Protection"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:95
+#: src/Admin/SettingsPage.php:127
 msgid "Enable checkout protection"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:101
+#: src/Admin/SettingsPage.php:133
 msgid "Protection Mode"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:102
-msgid "Learning: Monitors traffic without blocking (use to test). Permissive: Only blocks requests missing both security token AND session (very lenient). Balanced: Blocks requests missing security token (recommended). Strict: Blocks if token is missing OR no active shopping session."
+#: src/Admin/SettingsPage.php:134
+msgid "Learning: Monitors traffic without blocking (use to test). Permissive: Lets a failed check through when the shopper has a cart, so only requests with neither proof nor a cart are blocked (very lenient). Balanced: Blocks requests missing valid proof (recommended). Strict: Balanced, and also blocks a submission whose cart is known to be empty. On the block checkout the cart cannot be read this early, so Strict behaves as Balanced there and WooCommerce rejects the empty cart itself."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:108
+#: src/Admin/SettingsPage.php:140
 msgid "Learning - Monitor only, never block (for testing)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:109
+#: src/Admin/SettingsPage.php:141
 msgid "Permissive - Block only obvious bots (very lenient)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:110
+#: src/Admin/SettingsPage.php:142
 msgid "Balanced - Block suspicious requests (recommended)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:111
+#: src/Admin/SettingsPage.php:143
 msgid "Strict - Maximum protection (may have false positives)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:116
+#: src/Admin/SettingsPage.php:148
 msgid "Proxy Support"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:117
+#: src/Admin/SettingsPage.php:149
 msgid "Trust proxy headers for IP detection"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:118
+#: src/Admin/SettingsPage.php:150
 msgid "Enable ONLY if your site is behind Cloudflare, a load balancer, or reverse proxy. When enabled, the plugin reads X-Forwarded-For and similar headers to detect the real visitor IP. Leave disabled for direct connections to prevent IP spoofing."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:128
+#: src/Admin/SettingsPage.php:160
 msgid "IP Whitelist"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:130
+#: src/Admin/SettingsPage.php:162
 msgid "IP addresses that bypass all protection. Useful for internal testing, staging servers, or trusted payment processor IPs. Supports CIDR notation (e.g., 192.168.1.0/24)."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:134
+#: src/Admin/SettingsPage.php:166
 msgid "Whitelisted IPs"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:135
+#: src/Admin/SettingsPage.php:167
 msgid "Enter one IP address or CIDR range per line."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:152
-#: src/Admin/SettingsPage.php:283
+#: src/Admin/SettingsPage.php:184
+#: src/Admin/SettingsPage.php:315
 msgid "API Keys"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:154
+#: src/Admin/SettingsPage.php:186
 msgid "Only needed for headless or custom checkout implementations. Standard WooCommerce checkout does not require API keys. Requests with a valid X-CCS-Key header bypass protection."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:174
+#: src/Admin/SettingsPage.php:206
 msgid "Proxy / CDN Support"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:176
+#: src/Admin/SettingsPage.php:208
 msgid "Auto: Detects Cloudflare, Sucuri, and Akamai automatically (recommended). Always On: Also trusts generic headers like X-Forwarded-For. Off: Uses direct connection only."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:182
+#: src/Admin/SettingsPage.php:214
 msgid "Auto-detect (recommended)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:183
+#: src/Admin/SettingsPage.php:215
 msgid "Always On — Trust all proxy headers"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:184
+#: src/Admin/SettingsPage.php:216
 msgid "Off — Direct connection only"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:203
+#: src/Admin/SettingsPage.php:235
 msgid "Log Level"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:204
+#: src/Admin/SettingsPage.php:236
 msgid "Off: No logging. Blocks only: Log blocked checkout attempts. Everything: Log all checkout activity with full details (IP, email, payment method)."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:210
+#: src/Admin/SettingsPage.php:242
 msgid "Off — Don't write to log files"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:211
+#: src/Admin/SettingsPage.php:243
 msgid "Blocks only — Log blocked attempts (recommended)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:212
+#: src/Admin/SettingsPage.php:244
 msgid "Everything — Log all checkout activity with full details"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:228
+#: src/Admin/SettingsPage.php:260
 msgid "Fraud Prevention Blocklist"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:230
+#: src/Admin/SettingsPage.php:262
 msgid "Block specific customers from placing orders based on email, name, address, phone, IP, or postal code."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:234
+#: src/Admin/SettingsPage.php:266
 msgid "Enable Blocklist"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:235
+#: src/Admin/SettingsPage.php:267
 msgid "Enable customer blocklist validation at checkout"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:241
+#: src/Admin/SettingsPage.php:273
 msgid "Manage Blocklist"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:255
+#: src/Admin/SettingsPage.php:287
 msgid "Want more control?"
 msgstr ""
 
 #. translators: %s: upgrade link
-#: src/Admin/SettingsPage.php:259
+#: src/Admin/SettingsPage.php:291
+#, php-format
 msgid "Checkout Shield Pro gives you smart logging, automatic CDN detection, stronger permissive mode, checkout details in logs, and a customer blocklist. %s"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:260
+#: src/Admin/SettingsPage.php:292
 msgid "Upgrade to Pro &rarr;"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:290
+#: src/Admin/SettingsPage.php:322
 #: src/FraudPrevention/BlocklistService.php:395
 msgid "Name"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:291
+#: src/Admin/SettingsPage.php:323
 msgid "Created"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:292
+#: src/Admin/SettingsPage.php:324
 #: src/FraudPrevention/BlocklistAdminPage.php:161
 msgid "Actions"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:298
+#: src/Admin/SettingsPage.php:330
 msgid "No API keys configured."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:303
+#: src/Admin/SettingsPage.php:335
 msgid "Unnamed"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:307
+#: src/Admin/SettingsPage.php:339
 #: src/FraudPrevention/BlocklistAdminPage.php:218
 msgid "Delete"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:316
+#: src/Admin/SettingsPage.php:348
 msgid "Key name (optional)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:318
+#: src/Admin/SettingsPage.php:350
 msgid "Generate New Key"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:322
+#: src/Admin/SettingsPage.php:354
 msgid "New API Key (copy now - shown only once):"
 msgstr ""
 
 #. translators: %s: detected proxy/CDN name
-#: src/Admin/SettingsPage.php:372
+#: src/Admin/SettingsPage.php:404
+#, php-format
 msgid "Detected: %s"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:378
+#: src/Admin/SettingsPage.php:410
 msgid "No proxy/CDN detected on this request."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:393
+#: src/Admin/SettingsPage.php:425
 msgid "View & Manage Blocklist"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:396
+#: src/Admin/SettingsPage.php:428
 msgid "You can also block customers directly from the order edit screen."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:448
-#: src/Admin/SettingsPage.php:471
+#: src/Admin/SettingsPage.php:480
+#: src/Admin/SettingsPage.php:503
 #: src/FraudPrevention/BlocklistAdminPage.php:371
 #: src/FraudPrevention/BlocklistAdminPage.php:408
 #: src/FraudPrevention/OrderBlockMetabox.php:413
@@ -396,7 +458,7 @@ msgstr ""
 msgid "Permission denied."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:476
+#: src/Admin/SettingsPage.php:508
 msgid "Invalid key."
 msgstr ""
 
@@ -486,6 +548,7 @@ msgstr ""
 
 #. translators: %s: Number of items
 #: src/FraudPrevention/BlocklistAdminPage.php:237
+#, php-format
 msgid "%s item"
 msgid_plural "%s items"
 msgstr[0] ""
@@ -611,6 +674,7 @@ msgstr ""
 
 #. translators: 1: Types blocked, 2: Reason
 #: src/FraudPrevention/OrderBlockMetabox.php:436
+#, php-format
 msgid "Customer blocked via Checkout Shield. Types: %1$s. Reason: %2$s"
 msgstr ""
 
@@ -620,6 +684,7 @@ msgstr ""
 
 #. translators: %d: Number of items blocked
 #: src/FraudPrevention/OrderBlockMetabox.php:447
+#, php-format
 msgid "%d item added to blocklist."
 msgid_plural "%d items added to blocklist."
 msgstr[0] ""
@@ -637,12 +702,12 @@ msgstr ""
 msgid "Failed to remove entry."
 msgstr ""
 
-#: src/Interceptors/ClassicCheckoutInterceptor.php:209
-#: src/Interceptors/StoreApiInterceptor.php:188
-#: src/Interceptors/StoreApiInterceptor.php:215
+#: src/Interceptors/ClassicCheckoutInterceptor.php:237
+#: src/Interceptors/StoreApiInterceptor.php:221
+#: src/Interceptors/StoreApiInterceptor.php:263
 msgid "Unable to process your request. Please refresh the page and try again."
 msgstr ""
 
-#: src/Interceptors/ClassicCheckoutInterceptor.php:216
+#: src/Interceptors/ClassicCheckoutInterceptor.php:244
 msgid "Security validation failed."
 msgstr ""

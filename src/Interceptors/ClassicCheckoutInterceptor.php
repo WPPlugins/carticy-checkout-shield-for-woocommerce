@@ -97,9 +97,12 @@ final class ClassicCheckoutInterceptor {
             ) );
             return;
         }
-        // Validate double-submit.
-        $validation_passed = $this->detection_service->validate_double_submit();
-        $detection_context = $this->detection_service->get_detection_context( $validation_passed );
+        // Verify the proof this submission carried, and tell the plant-health
+        // tracker what happened. Recording before any mode branch is what lets a
+        // store calibrate while still in learning mode.
+        $validation_passed = $this->detection_service->validate_proof();
+        $detection_context = $this->detection_service->get_detection_context();
+        $this->detection_service->note_outcome( 'classic_ajax', $validation_passed );
         // Extract checkout data for enhanced logging (Pro feature).
         $checkout_data = array();
         // Get current mode.
@@ -117,8 +120,28 @@ final class ClassicCheckoutInterceptor {
         }
         // Handle based on mode.
         if ( !$validation_passed ) {
-            // Permissive mode: only block if no session exists.
-            $permissive_bypass = 'permissive' === $mode && $detection_context['has_session'];
+            // A failure is not actionable until two things hold: the signing
+            // secret has outlived any token that could predate it, and this
+            // surface is known to be carrying proof at all. Either one missing
+            // means the failure says more about the site than about the shopper.
+            if ( !$this->detection_service->is_failure_actionable( 'classic_ajax' ) ) {
+                $this->logging_service->log_detection(
+                    'classic_ajax',
+                    true,
+                    array_merge( $detection_context, array(
+                        'mode_override' => 'signing_grace_window',
+                    ) ),
+                    $checkout_data
+                );
+                $this->attribution_service->set_attribution( 'classic_ajax', 'excused', array_merge( $detection_context, array(
+                    'mode_override' => 'signing_grace_window',
+                ) ) );
+                return;
+            }
+            // Permissive mode: excuse a failed check for a shopper who is
+            // demonstrably mid-purchase. Only an established cart counts; a
+            // session this surface cannot see is not evidence of one.
+            $permissive_bypass = 'permissive' === $mode && DetectionService::SESSION_WITH_CART === $detection_context['session'];
             if ( $permissive_bypass ) {
                 $this->logging_service->log_detection(
                     'classic_ajax',
@@ -143,8 +166,11 @@ final class ClassicCheckoutInterceptor {
             $this->attribution_service->set_attribution( 'classic_ajax', 'blocked', $detection_context );
             $this->block_checkout();
         }
-        // Strict mode: also require session.
-        if ( 'strict' === $mode && !$detection_context['has_session'] ) {
+        // Strict mode: also require a cart, and only on a definite answer. The
+        // session is loaded by the time this hook runs, so a classic submission
+        // normally yields one; anything else is a state this surface could not
+        // establish, and guessing at it is what turns protection into an outage.
+        if ( 'strict' === $mode && DetectionService::SESSION_EMPTY === $detection_context['session'] ) {
             $this->logging_service->log_detection(
                 'classic_ajax',
                 false,

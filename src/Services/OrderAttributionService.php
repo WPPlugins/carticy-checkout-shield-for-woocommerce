@@ -169,21 +169,4 @@ final class OrderAttributionService {
 			'signals' => $signals ? $signals : array(),
 		);
 	}
-
-	/**
-	 * Get status badge HTML for display.
-	 *
-	 * @param string $status The detection status.
-	 * @return string HTML badge.
-	 */
-	public function get_status_badge( string $status ): string {
-		$badges = array(
-			'passed'   => '<span class="ccs-badge ccs-badge--passed">' . esc_html__( 'Passed', 'carticy-checkout-shield-for-woocommerce' ) . '</span>',
-			'blocked'  => '<span class="ccs-badge ccs-badge--blocked">' . esc_html__( 'Blocked', 'carticy-checkout-shield-for-woocommerce' ) . '</span>',
-			'bypassed' => '<span class="ccs-badge ccs-badge--bypassed">' . esc_html__( 'Bypassed', 'carticy-checkout-shield-for-woocommerce' ) . '</span>',
-			'learning' => '<span class="ccs-badge ccs-badge--learning">' . esc_html__( 'Learning', 'carticy-checkout-shield-for-woocommerce' ) . '</span>',
-		);
-
-		return $badges[ $status ] ?? '<span class="ccs-badge ccs-badge--unknown">—</span>';
-	}
 }

@@ -9,6 +9,7 @@ declare (strict_types = 1);
 namespace Carticy\CheckoutShield\Admin;
 
 use Carticy\CheckoutShield\Services\LoggingService;
+use Carticy\CheckoutShield\Services\PlantHealthService;
 use Carticy\CheckoutShield\Services\StatsService;
 if ( !defined( 'ABSPATH' ) ) {
     exit;
@@ -37,14 +38,60 @@ final class DashboardWidget {
     private LoggingService $logging_service;
 
     /**
+     * Tracks whether proof has verified on any checkout surface yet.
+     *
+     * @var PlantHealthService
+     */
+    private PlantHealthService $plant_health;
+
+    /**
      * Constructor.
      *
-     * @param StatsService   $stats_service   Stats service instance.
-     * @param LoggingService $logging_service Logging service instance.
+     * @param StatsService       $stats_service   Stats service instance.
+     * @param LoggingService     $logging_service Logging service instance.
+     * @param PlantHealthService $plant_health    Plant health service instance.
      */
-    public function __construct( StatsService $stats_service, LoggingService $logging_service ) {
+    public function __construct( StatsService $stats_service, LoggingService $logging_service, PlantHealthService $plant_health ) {
         $this->stats_service = $stats_service;
         $this->logging_service = $logging_service;
+        $this->plant_health = $plant_health;
+    }
+
+    /**
+     * Say so when nothing is being blocked yet.
+     *
+     * Protection withholds enforcement on a checkout surface until proof has
+     * verified there once, so that switching it on cannot reject every customer
+     * of a store whose theme never carries the token. The cost of that safety is
+     * a state where the plugin looks armed and blocks nothing, and the first
+     * thing a store owner does is send themselves a test bot request -- which
+     * sails through, and reads as broken.
+     *
+     * Calibration does not need a completed order. Any checkout submission
+     * carrying the proof field arms the surface, even one WooCommerce then
+     * rejects for an unrelated reason.
+     */
+    private function render_arming_notice() : void {
+        if ( $this->plant_health->has_armed_surface() ) {
+            return;
+        }
+        ?>
+		<div class="ccs-widget-arming">
+			<strong><?php 
+        esc_html_e( 'Not blocking yet', 'carticy-checkout-shield-for-woocommerce' );
+        ?></strong>
+			<p>
+				<?php 
+        esc_html_e( 'Protection waits until it has seen one checkout on this store carry its proof, so that turning it on can never reject every customer. Until then nothing is blocked, including test requests.', 'carticy-checkout-shield-for-woocommerce' );
+        ?>
+			</p>
+			<p>
+				<?php 
+        esc_html_e( 'Open your checkout page and submit it once. That arms it, and no order needs to complete.', 'carticy-checkout-shield-for-woocommerce' );
+        ?>
+			</p>
+		</div>
+		<?php 
     }
 
     /**
@@ -79,6 +126,9 @@ final class DashboardWidget {
         ?>
 		<div class="ccs-widget">
 			<?php 
+        $this->render_arming_notice();
+        ?>
+			<?php 
         $this->render_chart( $daily_stats, $scale );
         ?>
 			<?php 
@@ -109,6 +159,9 @@ final class DashboardWidget {
 				<span class="ccs-legend-item ccs-legend-passed"><?php 
         esc_html_e( 'Passed', 'carticy-checkout-shield-for-woocommerce' );
         ?></span>
+				<span class="ccs-legend-item ccs-legend-excused"><?php 
+        esc_html_e( 'Not checked', 'carticy-checkout-shield-for-woocommerce' );
+        ?></span>
 				<span class="ccs-legend-item ccs-legend-learning"><?php 
         esc_html_e( 'Learning', 'carticy-checkout-shield-for-woocommerce' );
         ?></span>
@@ -123,6 +176,7 @@ final class DashboardWidget {
 					<?php 
             $blocked_pct = ( $scale > 0 ? $day_stats['blocked'] / $scale * 100 : 0 );
             $passed_pct = ( $scale > 0 ? $day_stats['passed'] / $scale * 100 : 0 );
+            $excused_pct = ( $scale > 0 ? ($day_stats['excused'] ?? 0) / $scale * 100 : 0 );
             $learn_pct = ( $scale > 0 ? $day_stats['learning'] / $scale * 100 : 0 );
             $bypass_pct = ( $scale > 0 ? $day_stats['bypassed'] / $scale * 100 : 0 );
             $day_label = gmdate( 'D', strtotime( $date ) );
@@ -150,6 +204,18 @@ final class DashboardWidget {
                         'carticy-checkout-shield-for-woocommerce'
                     ),
                     $day_stats['passed']
+                 );
+            }
+            if ( ($day_stats['excused'] ?? 0) > 0 ) {
+                $tooltip_parts[] = sprintf( 
+                    /* translators: %d: number of submissions let through without a usable check */
+                    _n(
+                        '%d not checked',
+                        '%d not checked',
+                        $day_stats['excused'],
+                        'carticy-checkout-shield-for-woocommerce'
+                    ),
+                    $day_stats['excused']
                  );
             }
             if ( $day_stats['learning'] > 0 ) {
@@ -184,6 +250,8 @@ final class DashboardWidget {
             echo esc_attr( $blocked_pct );
             ?>%; --passed: <?php 
             echo esc_attr( $passed_pct );
+            ?>%; --excused: <?php 
+            echo esc_attr( $excused_pct );
             ?>%; --learning: <?php 
             echo esc_attr( $learn_pct );
             ?>%; --bypassed: <?php 
@@ -194,6 +262,7 @@ final class DashboardWidget {
             ?>">
 							<div class="ccs-bar-segment ccs-bar-bypassed"></div>
 							<div class="ccs-bar-segment ccs-bar-learning"></div>
+							<div class="ccs-bar-segment ccs-bar-excused"></div>
 							<div class="ccs-bar-segment ccs-bar-passed"></div>
 							<div class="ccs-bar-segment ccs-bar-blocked"></div>
 						</div>
@@ -231,6 +300,14 @@ final class DashboardWidget {
         ?></span>
 				<span class="ccs-widget-stat-label"><?php 
         esc_html_e( 'Passed', 'carticy-checkout-shield-for-woocommerce' );
+        ?></span>
+			</div>
+			<div class="ccs-widget-stat ccs-widget-stat--excused">
+				<span class="ccs-widget-stat-value"><?php 
+        echo esc_html( number_format_i18n( $totals['excused'] ?? 0 ) );
+        ?></span>
+				<span class="ccs-widget-stat-label"><?php 
+        esc_html_e( 'Not checked', 'carticy-checkout-shield-for-woocommerce' );
         ?></span>
 			</div>
 			<div class="ccs-widget-stat ccs-widget-stat--learning">
@@ -347,10 +424,10 @@ final class DashboardWidget {
             echo esc_html( human_time_diff( $block['time'], time() ) );
             ?></td>
 							<td><?php 
-            echo esc_html( ( !empty( $block['email'] ) ? $block['email'] : "—" ) );
+            echo esc_html( ( !empty( $block['email'] ) ? $block['email'] : '—' ) );
             ?></td>
 							<td><?php 
-            echo esc_html( ( !empty( $block['payment_method'] ) ? $block['payment_method'] : "—" ) );
+            echo esc_html( ( !empty( $block['payment_method'] ) ? $block['payment_method'] : '—' ) );
             ?></td>
 							<td><span class="ccs-reason-badge"><?php 
             echo esc_html( $block['reason'] );
@@ -407,6 +484,7 @@ final class DashboardWidget {
 			}
 			.ccs-legend-blocked::before { background: #d63638; }
 			.ccs-legend-passed::before { background: #00a32a; }
+			.ccs-legend-excused::before { background: #8c8f94; }
 			.ccs-legend-learning::before { background: #dba617; }
 			.ccs-legend-bypassed::before { background: #2271b1; }
 
@@ -447,6 +525,10 @@ final class DashboardWidget {
 			.ccs-bar-passed {
 				height: var(--passed, 0%);
 				background: #00a32a;
+			}
+			.ccs-bar-excused {
+				height: var(--excused, 0%);
+				background: #8c8f94;
 			}
 			.ccs-bar-learning {
 				height: var(--learning, 0%);
@@ -532,8 +614,31 @@ final class DashboardWidget {
 			}
 			.ccs-widget-stat--blocked .ccs-widget-stat-value { color: #d63638; }
 			.ccs-widget-stat--passed .ccs-widget-stat-value { color: #00a32a; }
+			.ccs-widget-stat--excused .ccs-widget-stat-value { color: #646970; }
 			.ccs-widget-stat--learning .ccs-widget-stat-value { color: #996800; }
 			.ccs-widget-stat--bypassed .ccs-widget-stat-value { color: #2271b1; }
+
+			/* Arming notice */
+			.ccs-widget-arming {
+				margin: 0;
+				padding: 12px;
+				background: #fcf9e8;
+				border-bottom: 1px solid #dba617;
+			}
+			.ccs-widget-arming strong {
+				display: block;
+				margin-bottom: 4px;
+				color: #996800;
+			}
+			.ccs-widget-arming p {
+				margin: 0 0 6px;
+				font-size: 12px;
+				line-height: 1.5;
+				color: #50575e;
+			}
+			.ccs-widget-arming p:last-child {
+				margin-bottom: 0;
+			}
 
 			/* Mode Badge */
 			.ccs-widget-mode {

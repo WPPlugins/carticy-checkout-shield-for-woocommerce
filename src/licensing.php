@@ -111,7 +111,9 @@ function carticy_checkout_shield_uninstall_cleanup() {
         'carticy_checkout_shield_activated',
         'carticy_checkout_shield_blocklist_enabled',
         'carticy_checkout_shield_log_level',
-        'carticy_checkout_shield_db_version'
+        'carticy_checkout_shield_db_version',
+        'carticy_checkout_shield_signing_secret',
+        'carticy_checkout_shield_plant_health'
     );
     foreach ( $options as $option ) {
         delete_option( $option );

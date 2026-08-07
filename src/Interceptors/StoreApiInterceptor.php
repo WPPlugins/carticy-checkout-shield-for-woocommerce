@@ -91,6 +91,14 @@ final class StoreApiInterceptor {
      * @return mixed|WP_Error
      */
     public function intercept_store_api( $result, WP_REST_Server $server, WP_REST_Request $request ) {
+        // Something earlier on this filter already answered the request, so it
+        // will never reach checkout. Evaluating it anyway would replace another
+        // plugin's error with ours, and — since this now feeds the plant-health
+        // counters — would let an unrelated plugin's rejections accumulate as
+        // evidence that our own proof has stopped arriving.
+        if ( null !== $result ) {
+            return $result;
+        }
         // Only intercept Store API checkout POST requests.
         $route = $request->get_route();
         if ( !$this->is_checkout_route( $route ) ) {
@@ -114,9 +122,12 @@ final class StoreApiInterceptor {
             ) );
             return $result;
         }
-        // Validate double-submit.
-        $validation_passed = $this->detection_service->validate_double_submit();
-        $detection_context = $this->detection_service->get_detection_context( $validation_passed );
+        // Verify the proof this submission carried, and tell the plant-health
+        // tracker what happened. Recording before any mode branch is what lets a
+        // store calibrate while still in learning mode.
+        $validation_passed = $this->detection_service->validate_proof();
+        $detection_context = $this->detection_service->get_detection_context();
+        $this->detection_service->note_outcome( 'store_api', $validation_passed );
         // Extract checkout data for enhanced logging (Pro feature).
         $checkout_data = array();
         // Get current mode.
@@ -134,8 +145,28 @@ final class StoreApiInterceptor {
         }
         // Handle based on mode.
         if ( !$validation_passed ) {
-            // Permissive mode: only block if no session exists.
-            $permissive_bypass = 'permissive' === $mode && $detection_context['has_session'];
+            // A failure is not actionable until two things hold: the signing
+            // secret has outlived any token that could predate it, and this
+            // surface is known to be carrying proof at all. Either one missing
+            // means the failure says more about the site than about the shopper.
+            if ( !$this->detection_service->is_failure_actionable( 'store_api' ) ) {
+                $this->logging_service->log_detection(
+                    'store_api',
+                    true,
+                    array_merge( $detection_context, array(
+                        'mode_override' => 'signing_grace_window',
+                    ) ),
+                    $checkout_data
+                );
+                $this->attribution_service->set_attribution( 'store_api', 'excused', array_merge( $detection_context, array(
+                    'mode_override' => 'signing_grace_window',
+                ) ) );
+                return $result;
+            }
+            // Permissive mode: excuse a failed check for a shopper who is
+            // demonstrably mid-purchase. Only an established cart counts; a
+            // session this surface cannot see is not evidence of one.
+            $permissive_bypass = 'permissive' === $mode && DetectionService::SESSION_WITH_CART === $detection_context['session'];
             if ( $permissive_bypass ) {
                 $this->logging_service->log_detection(
                     'store_api',
@@ -162,8 +193,23 @@ final class StoreApiInterceptor {
                 'status' => 403,
             ));
         }
-        // Strict mode: also require session.
-        if ( 'strict' === $mode && !$detection_context['has_session'] ) {
+        // Strict mode: also require a cart -- but only where the absence of one
+        // has actually been established.
+        //
+        // This route is intercepted at rest_pre_dispatch, before WooCommerce
+        // loads the session, so the state here is normally UNKNOWN and reading
+        // that as "no cart" would reject every Block Checkout order, shoppers
+        // included. Nothing is lost by declining to guess: WooCommerce refuses
+        // to build an order from an empty cart on its own, and answers a genuinely
+        // empty one with woocommerce_rest_cart_empty before any order exists.
+        //
+        // Not on the order-pay route either. /checkout/{id} is a shopper paying
+        // for an order that already exists, usually from an emailed link, and
+        // their cart is empty by design -- the order was built from it and the
+        // cart emptied. Proof is still required there; only this extra condition
+        // is lifted, and only that route can reach this branch with a known-empty
+        // cart at all (another plugin having loaded the session first).
+        if ( 'strict' === $mode && DetectionService::SESSION_EMPTY === $detection_context['session'] && !$this->is_order_pay_route( $route ) ) {
             $this->logging_service->log_detection(
                 'store_api',
                 false,
@@ -197,8 +243,20 @@ final class StoreApiInterceptor {
      * @return bool
      */
     private function is_checkout_route( string $route ) : bool {
-        // Match /wc/store/checkout and /wc/store/v1/checkout.
+        // Match /wc/store/checkout and /wc/store/v1/checkout. Deliberately a
+        // prefix match: it also covers /checkout/{id}, the route a shopper pays
+        // an existing order through, which needs proof just as much.
         return (bool) preg_match( '#^/wc/store(/v\\d+)?/checkout#', $route );
+    }
+
+    /**
+     * Whether this is the route for paying an order that already exists.
+     *
+     * @param string $route The REST route.
+     * @return bool
+     */
+    private function is_order_pay_route( string $route ) : bool {
+        return (bool) preg_match( '#^/wc/store(/v\\d+)?/checkout/\\d+#', $route );
     }
 
     /**

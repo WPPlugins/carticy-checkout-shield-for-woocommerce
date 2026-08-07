@@ -32,8 +32,14 @@ final class StatsService {
 
 	/**
 	 * Valid status types.
+	 *
+	 * `excused` is a pass, but not the same kind of pass. It counts a submission
+	 * that failed the proof check and was let through anyway because enforcement
+	 * was not yet trustworthy -- the signing key too new to judge a signature by,
+	 * or the surface not yet calibrated. Folding those into `passed` told a store
+	 * owner that a bot-shaped submission was a legitimate customer.
 	 */
-	private const VALID_STATUSES = array( 'blocked', 'passed', 'learning', 'bypassed' );
+	private const VALID_STATUSES = array( 'blocked', 'passed', 'excused', 'learning', 'bypassed' );
 
 	/**
 	 * Cached stats array.
@@ -101,6 +107,7 @@ final class StatsService {
 		$totals      = array(
 			'blocked'  => 0,
 			'passed'   => 0,
+			'excused'  => 0,
 			'learning' => 0,
 			'bypassed' => 0,
 		);
@@ -156,6 +163,7 @@ final class StatsService {
 		return array(
 			'blocked'  => 0,
 			'passed'   => 0,
+			'excused'  => 0,
 			'learning' => 0,
 			'bypassed' => 0,
 		);
