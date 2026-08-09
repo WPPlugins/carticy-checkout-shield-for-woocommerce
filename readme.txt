@@ -3,27 +3,37 @@ Contributors: carticy, alikhallad
 Donate link: https://alikhallad.com/donations/donation-form/
 Tags: woocommerce, checkout, security, fraud, bot protection
 Requires at least: 6.0
-Tested up to: 7.2
+Tested up to: 7.0.3
 Requires PHP: 8.0
 WC requires at least: 8.0
 WC tested up to: 10.4.3
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works with classic and block checkout.
+Blocks scripted checkout submissions that never loaded your checkout page, including the card testing bots that skip CAPTCHA. Classic and block checkout.
 
 == Description ==
 
-**Checkout Shield** stops fake checkout orders and card testing attacks — the kind that bypass your CAPTCHA.
+**Checkout Shield** blocks the scripted checkout submissions that CAPTCHA never sees.
 
 Card testing bots don't fill out your checkout form. They hit your store's checkout API directly, completely skipping any reCAPTCHA or hCaptcha you've set up. That's why CAPTCHA alone doesn't stop them.
 
-This plugin verifies that every checkout request comes from a real browser session. Bots that can't prove they loaded your checkout page get blocked before WooCommerce processes the order.
+Your site signs a proof into the checkout page it serves. A submission that carries that proof loaded the page; one that doesn't, didn't. Submissions with no valid proof are stopped before WooCommerce processes the order.
+
+= What this stops, and what it does not =
+
+Being straight about this is more useful than a bigger promise.
+
+**It stops** anything that posts to your checkout without loading the checkout page first: curl scripts, direct Store API calls, replayed form posts, and the card testing runs that work this way. This is the large majority of automated checkout abuse, and it is the part CAPTCHA misses.
+
+**It does not stop** a bot that drives a real browser. Something that genuinely loads your checkout page receives a genuine proof, because that is exactly what the proof records. Once loaded, that proof stays valid for the life of the shopping session, so a script can reuse it. No proof of this kind can tell the second submission from the first, since the thing being proven is identical.
+
+For that tier you want a bot mitigation service in front of the site (Cloudflare Bot Fight Mode, Sucuri) alongside this plugin. The dashboard reports how many orders shared a single checkout visit, which is what reuse looks like when it happens, so you can see it rather than guess.
 
 = Why Store Owners Choose This Plugin =
 
-* **Catches what CAPTCHA misses** — blocks bots hitting your checkout API directly
+* **Catches what CAPTCHA misses** — blocks bots hitting your checkout API directly, without asking shoppers to prove anything
 * **Works with any caching** — LiteSpeed, Cloudflare, WP Rocket, W3TC — no conflicts
 * **Nothing to configure** — no rules to write and no thresholds to tune
 * **Never blocks your customers by mistake** — it checks that your checkout is working before it blocks anything, and stands down if that ever stops being true
@@ -114,6 +124,26 @@ Not if you configure it. Add your frontend's server IP to the whitelist, or use 
 
 Up to you. This plugin catches bots that CAPTCHA misses (the ones hitting your API directly). You can use both together, or drop CAPTCHA entirely to reduce checkout friction.
 
+= I'm still getting spam orders with this active. Why? =
+
+Two causes, and the dashboard tells you which one you have.
+
+**The orders share one checkout visit.** Something loaded your checkout page for
+real and is now reusing the proof it was given. That proof is valid, so this
+plugin passes it, exactly as it would for a shopper who retried a declined card.
+Look at "Orders sharing one checkout visit" on the dashboard widget: a large
+number against a single visit is what this looks like. A bot mitigation service
+in front of the site is the layer that addresses it.
+
+**The orders were never placed through your checkout at all.** If someone has
+gained access to your WordPress they can create orders directly, and no plugin
+that inspects checkout submissions can see that happen. Signs worth checking are
+administrator accounts you do not recognise, posts you did not publish, and
+recently modified plugin or theme files.
+
+Neither case means protection is off. Check the "blocked" count on the dashboard
+widget to see what it is stopping.
+
 = How do I know it's working? =
 
 The dashboard widget is the quick answer. It tells you whether protection is
@@ -132,6 +162,9 @@ For the detail behind any of it, go to WooCommerce → Status → Logs and filte
 3. Orders column - View shield status for each order
 
 == Changelog ==
+
+= 1.3.0 =
+* Your dashboard now shows when several orders were placed from a single checkout visit, which is what an automated order run looks like.
 
 = 1.2.1 =
 * For new stores, the dashboard widget now says when protection is not blocking immediately. It waits until it has seen one checkout on your store work before it blocks anything.

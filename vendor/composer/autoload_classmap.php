@@ -7,6 +7,7 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'Carticy\\CheckoutShield\\Admin\\DashboardWidget' => $baseDir . '/src/Admin/DashboardWidget.php',
+    'Carticy\\CheckoutShield\\Admin\\DeclineClusterNotice' => $baseDir . '/src/Admin/DeclineClusterNotice.php',
     'Carticy\\CheckoutShield\\Admin\\OrdersColumn' => $baseDir . '/src/Admin/OrdersColumn.php',
     'Carticy\\CheckoutShield\\Admin\\PlantHealthNotice' => $baseDir . '/src/Admin/PlantHealthNotice.php',
     'Carticy\\CheckoutShield\\Admin\\SettingsPage' => $baseDir . '/src/Admin/SettingsPage.php',
@@ -18,6 +19,7 @@ return array(
     'Carticy\\CheckoutShield\\Init' => $baseDir . '/src/Init.php',
     'Carticy\\CheckoutShield\\Interceptors\\ClassicCheckoutInterceptor' => $baseDir . '/src/Interceptors/ClassicCheckoutInterceptor.php',
     'Carticy\\CheckoutShield\\Interceptors\\StoreApiInterceptor' => $baseDir . '/src/Interceptors/StoreApiInterceptor.php',
+    'Carticy\\CheckoutShield\\Services\\DeclineClusterService' => $baseDir . '/src/Services/DeclineClusterService.php',
     'Carticy\\CheckoutShield\\Services\\DetectionService' => $baseDir . '/src/Services/DetectionService.php',
     'Carticy\\CheckoutShield\\Services\\LoggingService' => $baseDir . '/src/Services/LoggingService.php',
     'Carticy\\CheckoutShield\\Services\\OrderAttributionService' => $baseDir . '/src/Services/OrderAttributionService.php',

@@ -65,20 +65,30 @@ final class DetectionService {
 	private PlantHealthService $plant_health;
 
 	/**
+	 * Counts checkouts that failed payment, per checkout visit.
+	 *
+	 * @var DeclineClusterService
+	 */
+	private DeclineClusterService $declines;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LoggingService     $logging_service Logging service instance.
-	 * @param TokenService       $token_service   Token service instance.
-	 * @param PlantHealthService $plant_health    Plant health service instance.
+	 * @param LoggingService        $logging_service Logging service instance.
+	 * @param TokenService          $token_service   Token service instance.
+	 * @param PlantHealthService    $plant_health    Plant health service instance.
+	 * @param DeclineClusterService $declines        Decline cluster service instance.
 	 */
 	public function __construct(
 		LoggingService $logging_service,
 		TokenService $token_service,
-		PlantHealthService $plant_health
+		PlantHealthService $plant_health,
+		DeclineClusterService $declines
 	) {
 		$this->logging_service = $logging_service;
 		$this->token_service   = $token_service;
 		$this->plant_health    = $plant_health;
+		$this->declines        = $declines;
 	}
 
 	/**
@@ -156,6 +166,35 @@ final class DetectionService {
 	}
 
 	/**
+	 * Whether this checkout visit has already failed payment too many times.
+	 *
+	 * Off unless the merchant sets a limit, and deliberately so. The signal is
+	 * strong but not certain: a shopper whose bank declines repeatedly looks the
+	 * same from here as somebody working through stolen numbers, and only the
+	 * merchant knows whether their store has a trade counter, a phone-order desk
+	 * or a gateway that fails honest cards. A wrong block costs a sale, so the
+	 * decision belongs to the person who can tell those apart.
+	 *
+	 * Separate from the proof check above. That one asks whether the submission
+	 * proved it loaded the checkout page; this one asks what the visit that
+	 * proved it has been doing since.
+	 *
+	 * @return bool
+	 */
+	public function is_over_decline_limit(): bool {
+		// Asked before the label is derived, so a store that has not set a limit
+		// pays one option read on its checkout requests rather than a hash of
+		// the submitted token as well.
+		if ( 0 === $this->declines->block_threshold() ) {
+			return false;
+		}
+
+		return $this->declines->is_over_block_threshold(
+			$this->token_service->proof_id( $this->get_submitted_token() )
+		);
+	}
+
+	/**
 	 * The token this submission carried, from the form field or the header.
 	 *
 	 * @return string
@@ -192,6 +231,11 @@ final class DetectionService {
 			'session'       => $this->wc_session_state(),
 			'user_agent'    => $this->get_user_agent_summary(),
 			'referrer'      => $this->has_referrer(),
+			// One-way label for the proof this submission carried, so orders
+			// placed with the same one can be counted later. Attribution moves
+			// it to a meta key of its own, because a value buried in this array
+			// cannot be grouped by the database. Never read by enforcement.
+			'proof_id'      => $this->token_service->proof_id( $this->get_submitted_token() ),
 		);
 	}
 

@@ -166,6 +166,25 @@ final class ClassicCheckoutInterceptor {
             $this->attribution_service->set_attribution( 'classic_ajax', 'blocked', $detection_context );
             $this->block_checkout();
         }
+        // A visit whose payments keep failing, past a limit the merchant set
+        // themselves. Checked after the proof, because this is not a question
+        // about whether the submission is genuine -- its proof is valid -- but
+        // about what the visit holding that proof has been doing. Off unless a
+        // limit is configured.
+        if ( $this->detection_service->is_over_decline_limit() ) {
+            $this->logging_service->log_detection(
+                'classic_ajax',
+                false,
+                array_merge( $detection_context, array(
+                    'decline_limit_reached' => true,
+                ) ),
+                $checkout_data
+            );
+            $this->attribution_service->set_attribution( 'classic_ajax', 'blocked', array_merge( $detection_context, array(
+                'decline_limit_reached' => true,
+            ) ) );
+            $this->block_checkout();
+        }
         // Strict mode: also require a cart, and only on a definite answer. The
         // session is loaded by the time this hook runs, so a classic submission
         // normally yields one; anything else is a state this surface could not

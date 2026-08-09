@@ -51,7 +51,7 @@ final class Activator {
 	private static function set_default_options(): void {
 		$defaults = array(
 			'carticy_checkout_shield_enabled'           => 'yes',
-			'carticy_checkout_shield_mode'              => 'balanced', // Block if double-submit fails.
+			'carticy_checkout_shield_mode'              => 'balanced', // Block a submission carrying no valid proof.
 			'carticy_checkout_shield_proxy_support'     => 'no',
 			'carticy_checkout_shield_whitelisted_ips'   => array(),
 			'carticy_checkout_shield_api_keys'          => array(),

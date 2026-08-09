@@ -10,6 +10,7 @@ namespace Carticy\CheckoutShield\Admin;
 
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\PlantHealthService;
+use Carticy\CheckoutShield\Services\DeclineClusterService;
 use Carticy\CheckoutShield\Services\StatsService;
 if ( !defined( 'ABSPATH' ) ) {
     exit;
@@ -45,16 +46,30 @@ final class DashboardWidget {
     private PlantHealthService $plant_health;
 
     /**
+     * Counts checkouts that failed payment, grouped by the visit they came from.
+     *
+     * @var DeclineClusterService
+     */
+    private DeclineClusterService $declines;
+
+    /**
      * Constructor.
      *
-     * @param StatsService       $stats_service   Stats service instance.
-     * @param LoggingService     $logging_service Logging service instance.
-     * @param PlantHealthService $plant_health    Plant health service instance.
+     * @param StatsService          $stats_service   Stats service instance.
+     * @param LoggingService        $logging_service Logging service instance.
+     * @param PlantHealthService    $plant_health    Plant health service instance.
+     * @param DeclineClusterService $declines        Decline cluster service instance.
      */
-    public function __construct( StatsService $stats_service, LoggingService $logging_service, PlantHealthService $plant_health ) {
+    public function __construct(
+        StatsService $stats_service,
+        LoggingService $logging_service,
+        PlantHealthService $plant_health,
+        DeclineClusterService $declines
+    ) {
         $this->stats_service = $stats_service;
         $this->logging_service = $logging_service;
         $this->plant_health = $plant_health;
+        $this->declines = $declines;
     }
 
     /**
@@ -135,10 +150,82 @@ final class DashboardWidget {
         $this->render_stats( $totals );
         ?>
 			<?php 
+        $this->render_declines();
+        ?>
+			<?php 
         ?>
 			<?php 
         $this->render_footer( $mode );
         ?>
+		</div>
+		<?php 
+    }
+
+    /**
+     * Report checkouts that failed payment, grouped by the visit they came from.
+     *
+     * Shown to every store, not only paying ones, because it is the number that
+     * explains what protection did and did not stop. A proof is satisfied by
+     * anything that loaded the checkout page once, so a script that loads it
+     * once and submits many times passes every check this plugin makes. What
+     * separates that from a busy shop is not how many orders a visit produced
+     * but how many of them were declined.
+     */
+    private function render_declines() : void {
+        $clusters = $this->declines->alerting_clusters();
+        if ( empty( $clusters ) ) {
+            $total = $this->declines->total_failures();
+            if ( $total < 1 ) {
+                return;
+            }
+            ?>
+			<div class="ccs-widget-declines">
+				<p>
+					<?php 
+            /* translators: %d: number of failed checkouts in the last day. */
+            $quiet = _n(
+                '%d checkout failed payment in the last day, none of them repeatedly from one visit.',
+                '%d checkouts failed payment in the last day, none of them repeatedly from one visit.',
+                $total,
+                'carticy-checkout-shield-for-woocommerce'
+            );
+            echo esc_html( sprintf( $quiet, $total ) );
+            ?>
+				</p>
+			</div>
+			<?php 
+            return;
+        }
+        ?>
+		<div class="ccs-widget-declines ccs-widget-declines--found">
+			<strong><?php 
+        esc_html_e( 'Repeated payment failures from one checkout visit', 'carticy-checkout-shield-for-woocommerce' );
+        ?></strong>
+			<ul>
+				<?php 
+        foreach ( $clusters as $cluster ) {
+            /* translators: 1: number of failed checkouts, 2: short reference for the checkout visit. */
+            $line = _n(
+                '%1$d failed payment from one visit (%2$s)',
+                '%1$d failed payments from one visit (%2$s)',
+                (int) $cluster['failures'],
+                'carticy-checkout-shield-for-woocommerce'
+            );
+            ?>
+					<li>
+						<?php 
+            echo esc_html( sprintf( $line, (int) $cluster['failures'], (string) $cluster['proof'] ) );
+            ?>
+					</li>
+				<?php 
+        }
+        ?>
+			</ul>
+			<p class="ccs-widget-declines-note">
+				<?php 
+        esc_html_e( 'Shoppers fail once or twice and then succeed or leave. Several failures from a single checkout visit inside a day is what card testing looks like, because the attacker loads the page once and then works through stolen card numbers.', 'carticy-checkout-shield-for-woocommerce' );
+        ?>
+			</p>
 		</div>
 		<?php 
     }
@@ -638,6 +725,41 @@ final class DashboardWidget {
 			}
 			.ccs-widget-arming p:last-child {
 				margin-bottom: 0;
+			}
+
+			/* Repeated payment failures from one checkout visit */
+			.ccs-widget-declines {
+				margin: 0;
+				padding: 12px;
+				border-top: 1px solid #dcdcde;
+			}
+			.ccs-widget-declines p {
+				margin: 0;
+				font-size: 12px;
+				line-height: 1.5;
+				color: #50575e;
+			}
+			.ccs-widget-declines--found {
+				background: #fcf9e8;
+			}
+			.ccs-widget-declines--found strong {
+				display: block;
+				margin-bottom: 4px;
+				color: #996800;
+			}
+			.ccs-widget-declines ul {
+				margin: 6px 0 0;
+				padding: 0;
+				list-style: none;
+			}
+			.ccs-widget-declines li {
+				font-size: 12px;
+				line-height: 1.6;
+				color: #1d2327;
+			}
+			.ccs-widget-declines-note {
+				margin-top: 8px !important;
+				font-size: 11px !important;
 			}
 
 			/* Mode Badge */

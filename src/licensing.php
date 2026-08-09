@@ -113,7 +113,10 @@ function carticy_checkout_shield_uninstall_cleanup() {
         'carticy_checkout_shield_log_level',
         'carticy_checkout_shield_db_version',
         'carticy_checkout_shield_signing_secret',
-        'carticy_checkout_shield_plant_health'
+        'carticy_checkout_shield_plant_health',
+        'carticy_checkout_shield_daily_stats',
+        'carticy_checkout_shield_decline_clusters',
+        'carticy_checkout_shield_decline_block_threshold'
     );
     foreach ( $options as $option ) {
         delete_option( $option );
@@ -140,6 +143,7 @@ function carticy_checkout_shield_delete_order_meta_on_uninstall() : void {
         '_carticy_checkout_shield_origin',
         '_carticy_checkout_shield_status',
         '_carticy_checkout_shield_signals',
+        '_carticy_checkout_shield_proof_id',
         'carticy_ccs_status',
         'carticy_ccs_context'
     );

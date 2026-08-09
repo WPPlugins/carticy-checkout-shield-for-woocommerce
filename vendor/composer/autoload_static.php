@@ -26,6 +26,7 @@ class ComposerStaticInit0e6ec5e467140cb052869606dce15544
 
     public static $classMap = array (
         'Carticy\\CheckoutShield\\Admin\\DashboardWidget' => __DIR__ . '/../..' . '/src/Admin/DashboardWidget.php',
+        'Carticy\\CheckoutShield\\Admin\\DeclineClusterNotice' => __DIR__ . '/../..' . '/src/Admin/DeclineClusterNotice.php',
         'Carticy\\CheckoutShield\\Admin\\OrdersColumn' => __DIR__ . '/../..' . '/src/Admin/OrdersColumn.php',
         'Carticy\\CheckoutShield\\Admin\\PlantHealthNotice' => __DIR__ . '/../..' . '/src/Admin/PlantHealthNotice.php',
         'Carticy\\CheckoutShield\\Admin\\SettingsPage' => __DIR__ . '/../..' . '/src/Admin/SettingsPage.php',
@@ -37,6 +38,7 @@ class ComposerStaticInit0e6ec5e467140cb052869606dce15544
         'Carticy\\CheckoutShield\\Init' => __DIR__ . '/../..' . '/src/Init.php',
         'Carticy\\CheckoutShield\\Interceptors\\ClassicCheckoutInterceptor' => __DIR__ . '/../..' . '/src/Interceptors/ClassicCheckoutInterceptor.php',
         'Carticy\\CheckoutShield\\Interceptors\\StoreApiInterceptor' => __DIR__ . '/../..' . '/src/Interceptors/StoreApiInterceptor.php',
+        'Carticy\\CheckoutShield\\Services\\DeclineClusterService' => __DIR__ . '/../..' . '/src/Services/DeclineClusterService.php',
         'Carticy\\CheckoutShield\\Services\\DetectionService' => __DIR__ . '/../..' . '/src/Services/DetectionService.php',
         'Carticy\\CheckoutShield\\Services\\LoggingService' => __DIR__ . '/../..' . '/src/Services/LoggingService.php',
         'Carticy\\CheckoutShield\\Services\\OrderAttributionService' => __DIR__ . '/../..' . '/src/Services/OrderAttributionService.php',

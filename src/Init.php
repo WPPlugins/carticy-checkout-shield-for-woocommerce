@@ -9,6 +9,7 @@ declare (strict_types = 1);
 namespace Carticy\CheckoutShield;
 
 use Carticy\CheckoutShield\Admin\DashboardWidget;
+use Carticy\CheckoutShield\Admin\DeclineClusterNotice;
 use Carticy\CheckoutShield\Admin\OrdersColumn;
 use Carticy\CheckoutShield\Admin\PlantHealthNotice;
 use Carticy\CheckoutShield\Admin\SettingsPage;
@@ -25,6 +26,7 @@ use Carticy\CheckoutShield\Services\TokenService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
 use Carticy\CheckoutShield\Services\PlantHealthService;
+use Carticy\CheckoutShield\Services\DeclineClusterService;
 use Carticy\CheckoutShield\Services\StatsService;
 use Carticy\CheckoutShield\Services\WhitelistService;
 if ( !defined( 'ABSPATH' ) ) {
@@ -99,7 +101,16 @@ final class Init {
         // PlantHealthService — tracks whether proof reaches each surface at all,
         // which is what enforcement is gated on. No dependencies.
         $this->container->register( PlantHealthService::class, static fn(): PlantHealthService => new PlantHealthService() );
-        $this->container->register( DetectionService::class, fn(): DetectionService => new DetectionService($this->container->get( LoggingService::class ), $this->container->get( TokenService::class ), $this->container->get( PlantHealthService::class )) );
+        // Counts checkouts that failed payment, grouped by the visit they came
+        // from. Read by the dashboard and the notice, and by enforcement only
+        // when a merchant has set a blocking limit of their own.
+        $this->container->register( DeclineClusterService::class, static fn(): DeclineClusterService => new DeclineClusterService() );
+        $this->container->register( DetectionService::class, fn(): DetectionService => new DetectionService(
+            $this->container->get( LoggingService::class ),
+            $this->container->get( TokenService::class ),
+            $this->container->get( PlantHealthService::class ),
+            $this->container->get( DeclineClusterService::class )
+        ) );
         // Stats service (for daily detection stats tracking).
         $this->container->register( StatsService::class, static fn(): StatsService => new StatsService() );
         // Order attribution service (depends on StatsService).
@@ -121,7 +132,13 @@ final class Init {
         $this->container->register( FrontendHandler::class, fn(): FrontendHandler => new FrontendHandler($this->container->get( TokenService::class )) );
         // Admin.
         $this->container->register( SettingsPage::class, fn(): SettingsPage => new SettingsPage($this->container->get( WhitelistService::class ), $this->container->get( PlantHealthService::class )) );
-        $this->container->register( DashboardWidget::class, fn(): DashboardWidget => new DashboardWidget($this->container->get( StatsService::class ), $this->container->get( LoggingService::class ), $this->container->get( PlantHealthService::class )) );
+        $this->container->register( DashboardWidget::class, fn(): DashboardWidget => new DashboardWidget(
+            $this->container->get( StatsService::class ),
+            $this->container->get( LoggingService::class ),
+            $this->container->get( PlantHealthService::class ),
+            $this->container->get( DeclineClusterService::class )
+        ) );
+        $this->container->register( DeclineClusterNotice::class, fn(): DeclineClusterNotice => new DeclineClusterNotice($this->container->get( DeclineClusterService::class )) );
         $this->container->register( PlantHealthNotice::class, fn(): PlantHealthNotice => new PlantHealthNotice($this->container->get( PlantHealthService::class )) );
         $this->container->register( OrdersColumn::class, fn(): OrdersColumn => new OrdersColumn($this->container->get( OrderAttributionService::class )) );
     }
@@ -135,6 +152,10 @@ final class Init {
         $this->container->get( ClassicCheckoutInterceptor::class )->register();
         // Initialize order attribution.
         $this->container->get( OrderAttributionService::class )->register();
+        // Count failed checkouts against the visit that submitted them. Front
+        // end as well as admin: the order that fails does so on the shopper's
+        // request, which is the only moment the failure can be attributed.
+        $this->container->get( DeclineClusterService::class )->register();
         // Initialize frontend handler.
         $this->container->get( FrontendHandler::class )->register();
         // Initialize admin settings, dashboard widget, and orders column.
@@ -142,6 +163,7 @@ final class Init {
             $this->container->get( SettingsPage::class )->register();
             $this->container->get( DashboardWidget::class )->register();
             $this->container->get( PlantHealthNotice::class )->register();
+            $this->container->get( DeclineClusterNotice::class )->register();
             $this->container->get( OrdersColumn::class )->register();
         }
     }

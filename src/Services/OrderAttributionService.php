@@ -36,6 +36,15 @@ final class OrderAttributionService {
 	public const META_SIGNALS = '_carticy_checkout_shield_signals';
 
 	/**
+	 * Meta key for the one-way label of the proof this order was placed with.
+	 *
+	 * Its own key rather than a member of the signals array because the whole
+	 * point is to group orders by it, and a value inside a serialised blob
+	 * cannot be grouped by the database.
+	 */
+	public const META_PROOF_ID = '_carticy_checkout_shield_proof_id';
+
+	/**
 	 * Stats service for tracking detection events.
 	 *
 	 * @var StatsService
@@ -131,9 +140,21 @@ final class OrderAttributionService {
 			return;
 		}
 
+		$signals = $this->pending_attribution['signals'] ?? array();
+
+		// Move the proof label out of the signals blob into a key of its own, so
+		// orders sharing one proof can be counted with a single grouped query.
+		// Moved rather than copied: two homes for one value is two things to
+		// keep in step.
+		$proof_id = (string) ( $signals['proof_id'] ?? '' );
+		unset( $signals['proof_id'] );
+
 		$order->update_meta_data( self::META_ORIGIN, $this->pending_attribution['origin'] ?? '' );
 		$order->update_meta_data( self::META_STATUS, $this->pending_attribution['status'] ?? '' );
-		$order->update_meta_data( self::META_SIGNALS, $this->pending_attribution['signals'] ?? array() );
+		$order->update_meta_data( self::META_SIGNALS, $signals );
+		if ( '' !== $proof_id ) {
+			$order->update_meta_data( self::META_PROOF_ID, $proof_id );
+		}
 		$order->save();
 
 		// Clear pending attribution after saving.

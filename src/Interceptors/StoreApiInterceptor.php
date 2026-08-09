@@ -193,6 +193,27 @@ final class StoreApiInterceptor {
                 'status' => 403,
             ));
         }
+        // A visit whose payments keep failing, past a limit the merchant set
+        // themselves. Checked after the proof, because this is not a question
+        // about whether the submission is genuine -- its proof is valid -- but
+        // about what the visit holding that proof has been doing. Off unless a
+        // limit is configured.
+        if ( $this->detection_service->is_over_decline_limit() ) {
+            $this->logging_service->log_detection(
+                'store_api',
+                false,
+                array_merge( $detection_context, array(
+                    'decline_limit_reached' => true,
+                ) ),
+                $checkout_data
+            );
+            $this->attribution_service->set_attribution( 'store_api', 'blocked', array_merge( $detection_context, array(
+                'decline_limit_reached' => true,
+            ) ) );
+            return new WP_Error('ccs_blocked', __( 'Unable to process your request. Please refresh the page and try again.', 'carticy-checkout-shield-for-woocommerce' ), array(
+                'status' => 403,
+            ));
+        }
         // Strict mode: also require a cart -- but only where the absence of one
         // has actually been established.
         //

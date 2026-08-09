@@ -8,6 +8,7 @@
 declare (strict_types = 1);
 namespace Carticy\CheckoutShield\Admin;
 
+use Carticy\CheckoutShield\Services\DeclineClusterService;
 use Carticy\CheckoutShield\Services\PlantHealthService;
 use Carticy\CheckoutShield\Services\WhitelistService;
 if ( !defined( 'ABSPATH' ) ) {
@@ -54,7 +55,10 @@ final class SettingsPage {
      * @return string
      */
     private function intro_description() : string {
-        $intro = __( 'Protect your checkout from card testing attacks and automated bots.', 'carticy-checkout-shield-for-woocommerce' );
+        // States the boundary as well as the promise. A store owner who believes
+        // this stops every bot reads a browser-driven attack getting through as
+        // the plugin being broken, when it is the plugin working as designed.
+        $intro = __( 'Blocks checkout submissions that never loaded your checkout page, which is how card testing and scripted bots place orders. A bot that drives a real browser loads the page and is not stopped here; use a bot mitigation service in front of your site for that.', 'carticy-checkout-shield-for-woocommerce' );
         if ( $this->plant_health->has_armed_surface() ) {
             return $intro;
         }
@@ -132,6 +136,18 @@ final class SettingsPage {
                     'strict'     => __( 'Strict - Maximum protection (may have false positives)', 'carticy-checkout-shield-for-woocommerce' ),
                 ),
                 'desc_tip' => true,
+            ),
+            array(
+                'title'             => __( 'Block after repeated payment failures', 'carticy-checkout-shield-for-woocommerce' ),
+                'desc'              => __( 'failed payments from one checkout visit in a day. Leave at 0 to only report them.', 'carticy-checkout-shield-for-woocommerce' ),
+                'desc_tip'          => __( 'Several failed payments from a single checkout visit is what card testing looks like, because the attacker loads the checkout page once and then works through stolen card numbers. It is left off by default because only you know your store: a trade counter, a phone-order desk, or a payment gateway that declines honest cards can produce the same pattern, and blocking one of those turns away real sales. Start by watching the figure on your dashboard.', 'carticy-checkout-shield-for-woocommerce' ),
+                'id'                => DeclineClusterService::BLOCK_THRESHOLD_OPTION,
+                'default'           => 0,
+                'type'              => 'number',
+                'custom_attributes' => array(
+                    'min'  => 0,
+                    'step' => 1,
+                ),
             ),
             array(
                 'title'    => __( 'Proxy Support', 'carticy-checkout-shield-for-woocommerce' ),

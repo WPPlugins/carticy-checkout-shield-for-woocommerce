@@ -276,6 +276,32 @@ final class TokenService {
 	}
 
 	/**
+	 * A short, stable, one-way label for the token a submission carried.
+	 *
+	 * Exists so the same proof can be recognised across orders WITHOUT keeping
+	 * the token itself. A stored token is a live credential: anything that could
+	 * read the orders table would be able to replay it for the rest of its
+	 * lifetime, so the raw value never lands anywhere durable.
+	 *
+	 * Derived from the nonce alone, not the whole token. `plant()` reuses one
+	 * token for the life of a session, so the nonce is what stays constant while
+	 * a shopper places an order, retries a declined card, or comes back from a
+	 * payment gateway -- which is exactly the grouping this is for.
+	 *
+	 * Observation only. Nothing in the enforcement path reads this.
+	 *
+	 * @param string $token A token already reduced by sanitize().
+	 * @return string Sixteen hex characters, or '' when there was no token.
+	 */
+	public function proof_id( string $token ): string {
+		if ( 1 !== preg_match( $this->signed_pattern(), $token, $parts ) ) {
+			return '';
+		}
+
+		return substr( hash( 'sha256', $parts[2] ), 0, 16 );
+	}
+
+	/**
 	 * Mint a fresh signed token. The nonce is what makes two tokens minted in
 	 * the same second differ, the timestamp is what lets an age be checked with
 	 * no stored state, and the signature is what makes both unforgeable.
