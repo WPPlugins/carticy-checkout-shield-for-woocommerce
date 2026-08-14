@@ -129,7 +129,7 @@ final class Init {
             $this->container->get( OrderAttributionService::class )
         ) );
         // Frontend.
-        $this->container->register( FrontendHandler::class, fn(): FrontendHandler => new FrontendHandler($this->container->get( TokenService::class )) );
+        $this->container->register( FrontendHandler::class, fn(): FrontendHandler => new FrontendHandler($this->container->get( TokenService::class ), $this->container->get( PlantHealthService::class )) );
         // Admin.
         $this->container->register( SettingsPage::class, fn(): SettingsPage => new SettingsPage($this->container->get( WhitelistService::class ), $this->container->get( PlantHealthService::class )) );
         $this->container->register( DashboardWidget::class, fn(): DashboardWidget => new DashboardWidget(

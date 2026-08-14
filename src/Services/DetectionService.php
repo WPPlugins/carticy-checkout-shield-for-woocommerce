@@ -131,38 +131,72 @@ final class DetectionService {
 	}
 
 	/**
-	 * Whether a failed check is safe to act on yet.
+	 * Whether this request's ccs_proof cookie is itself a valid, unexpired token.
 	 *
-	 * Two independent questions, and both must say yes.
+	 * The cookie is planted on template_redirect, before the theme emits a byte,
+	 * so a browser that loaded the checkout page is holding one whatever the
+	 * theme does to the form. On its own it proves only that the page was
+	 * loaded: a classic-checkout bot loads the page too, to harvest the
+	 * session's own nonce, and receives the same cookie. It only becomes an
+	 * excuse in combination with a plant that has verifiably stopped rendering
+	 * -- see failure_excuse().
 	 *
-	 * IS THE VERDICT TRUSTWORTHY? Submitting nothing usable is evidence
-	 * regardless of any secret, so it always counts — and that includes a value
-	 * in a shape this site never issues, which is why the sanitizer recognises
-	 * exactly one. Every other verdict rests on a signature, and a signature
-	 * verdict is meaningless until the signing secret has outlived any token
-	 * that could predate it. Acting sooner would let a restore that dropped the
-	 * secret reject shoppers holding a checkout page that was perfectly valid
-	 * when it was rendered.
-	 *
-	 * IS THE SURFACE CARRYING PROOF AT ALL? A verdict of "no token" is only
-	 * evidence about the shopper if the site is known to be planting one here.
-	 * Without that check, a theme that drops the checkout hooks or a cache that
-	 * serves a stale checkout turns this plugin into a store outage. See
-	 * PlantHealthService.
-	 *
-	 * @param string $surface Submission surface.
 	 * @return bool
 	 */
-	public function is_failure_actionable( string $surface ): bool {
+	private function holds_valid_cookie(): bool {
+		return TokenService::VERDICT_VALID === $this->token_service->verify(
+			$this->token_service->get_current()
+		);
+	}
+
+	/**
+	 * Why a failed check must not be acted on, or '' when it may be.
+	 *
+	 * The reason is part of the contract, not decoration: it lands in the log
+	 * line, and the log is what a store owner sends in when they ask why a
+	 * submission was let through. One method resolves both the decision and
+	 * its explanation so the two can never disagree.
+	 *
+	 * UNCALIBRATED_SURFACE -- a failure is only evidence about the shopper on
+	 * a surface the plugin has already seen carry valid proof at least once.
+	 * Enforcing before that would reject every buyer of a store whose theme
+	 * cannot carry the token in the first place. See PlantHealthService.
+	 *
+	 * PLANT_BROKEN_COOKIE_HELD -- the surface is verifiably serving checkout
+	 * forms without its proof, and this browser holds a validly signed cookie
+	 * from loading one of those pages. That shopper had no way to submit a
+	 * token, so their failure says nothing about them. The broken-plant signal
+	 * is a divergence only a formless checkout can produce -- a bot loading
+	 * the page to harvest the nonce renders the proof on that very load and
+	 * closes the gap -- which is what makes this excuse safe where a bare
+	 * cookie check is not: the card-testing bots seen live all held cookies.
+	 *
+	 * SIGNING_GRACE_WINDOW -- submitting nothing usable is evidence regardless
+	 * of any secret, so it always stays actionable; that includes a value in a
+	 * shape this site never issues, which is why the sanitizer recognises
+	 * exactly one. Every other verdict rests on a signature, and a signature
+	 * verdict is meaningless until the signing secret has outlived any token
+	 * that could predate it. Acting sooner would let a restore that dropped
+	 * the secret reject shoppers holding a checkout page that was perfectly
+	 * valid when it was rendered.
+	 *
+	 * @param string $surface Submission surface.
+	 * @return string Excuse reason for the log, or '' when the failure is actionable.
+	 */
+	public function failure_excuse( string $surface ): string {
 		if ( ! $this->plant_health->is_enforceable( $surface ) ) {
-			return false;
+			return 'uncalibrated_surface';
+		}
+
+		if ( $this->plant_health->is_plant_broken( $surface ) && $this->holds_valid_cookie() ) {
+			return 'plant_broken_cookie_held';
 		}
 
 		if ( TokenService::VERDICT_ABSENT === $this->get_verdict() ) {
-			return true;
+			return '';
 		}
 
-		return ! $this->token_service->is_within_grace();
+		return $this->token_service->is_within_grace() ? 'signing_grace_window' : '';
 	}
 
 	/**

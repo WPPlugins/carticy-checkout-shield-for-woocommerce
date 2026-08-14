@@ -1,6 +1,6 @@
 <?php
 /**
- * Tracks whether the proof token is actually reaching each checkout surface.
+ * Tracks whether the proof mechanism is actually reaching each checkout surface.
  *
  * @package Carticy\CheckoutShield\Services
  */
@@ -14,55 +14,77 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The safety net under enforcement: it answers "is this surface currently
- * carrying proof at all?" so a blocked submission is evidence about the shopper
- * rather than evidence about the site.
+ * The safety net under enforcement, and the facts it rests on.
  *
- * Blocking rests on the assumption that a real shopper's browser sends the
- * token. A theme that drops the checkout hooks, a page cache serving a stale
- * checkout, a build that ships a broken script, or a security plugin stripping
- * request headers all break that assumption -- and the failure mode is silent
- * and total: every customer rejected, indefinitely, with nothing to tell that
- * apart from an attack. Two independent guards close it.
+ * Blocking assumes a real shopper's browser sends a valid token. A theme that
+ * drops the checkout hooks, a checkout rebuilt by a page builder, a template
+ * override that lost the form's action points -- each breaks that assumption,
+ * and the failure mode is silent and total: every customer rejected,
+ * indefinitely. The facts recorded here keep that from happening without
+ * handing the store to an attacker.
  *
- * CALIBRATION. A surface is never enforced on until proof has verified there at
- * least once. Switching protection on for a store whose theme cannot carry the
- * token therefore changes nothing, instead of rejecting every buyer from the
- * first minute.
+ * VERIFIED_AT -- calibration. A surface is never enforced on until proof has
+ * verified there at least once. Switching protection on for a store whose
+ * checkout cannot carry the token therefore changes nothing, instead of
+ * rejecting every buyer. Once armed, a surface stays armed: the old circuit
+ * breaker stood a surface down again on a streak of failures, and a
+ * card-testing flood is a streak of failures, so an attacker could disarm the
+ * plugin by attacking it. Nothing recorded here moves on a failure.
  *
- * CIRCUIT BREAKER. After BREAKER_STREAK consecutive failures with no success in
- * between AND nothing verified for BREAKER_STALE_AFTER, enforcement stands down
- * on that surface. Both halves are required. A streak on its own is what an
- * attack looks like -- a real card-testing run produced seventy-two consecutive
- * failures while genuine buyers kept checking out between them, and each of
- * those successes reset the streak. Staleness on its own is what a quiet night
- * looks like. Together they describe a surface where submissions keep arriving
- * and nothing has verified for hours, which is a broken plant, not traffic.
+ * SERVED_AT / RENDERED_AT -- the broken-plant signal, as a divergence between
+ * two marks written in the same request on a working store. SERVED_AT moves
+ * when a checkout form page is served to a session that WooCommerce will
+ * render the form for; RENDERED_AT moves when this plugin actually emits its
+ * proof onto that form. A working theme advances both together. A theme that
+ * has dropped the form hooks keeps serving pages without rendering the proof,
+ * so SERVED_AT pulls ahead -- and that gap is the one signal that neither an
+ * attacker nor quiet traffic can fake. A bot that loads the checkout page to
+ * harvest the session's nonce renders the proof on that very load, advancing
+ * both marks; a store with no traffic advances neither. Only a checkout that
+ * is genuinely serving formless pages diverges.
  *
- * The breaker is self-clearing: the next successful verification resets both
- * halves, so no admin action is needed once the cause is fixed.
+ * Only the classic surface writes the serve/render marks, because only there
+ * is the render observable: the field is emitted by PHP. The block checkout's
+ * proof is attached by a script in the browser, and a script that fails after
+ * a successful enqueue leaves no server-side trace -- so no signal exists for
+ * store_api that an attacker could not also produce, and pretending otherwise
+ * is how the old breaker got disarmed. store_api keeps the calibration gate
+ * and the signing grace window only.
+ *
+ * Writes are last-writer-wins per surface and deliberately unlocked: every
+ * mark is refreshed continuously by live traffic, so a lost write is repaired
+ * by the next request inside the same throttle window.
  */
 final class PlantHealthService {
 
 	/**
-	 * Per-surface health, as array{ surface => array{verified_at:int, streak:int} }.
+	 * Per-surface health, as
+	 * array{ surface => array{verified_at:int, served_at:int, rendered_at:int} }.
 	 *
-	 * Non-autoloaded: read only on a checkout submission and on the admin
-	 * screens that report degraded surfaces.
+	 * Non-autoloaded: read on checkout submissions and the admin screens.
 	 */
 	public const OPTION_KEY = 'carticy_checkout_shield_plant_health';
 
 	/**
-	 * Consecutive failures on one surface, with no verification in between,
-	 * before the breaker's first half is satisfied.
+	 * How far SERVED_AT must pull ahead of RENDERED_AT before the plant is
+	 * treated as broken.
+	 *
+	 * Must stay comfortably above MARK_WRITE_THROTTLE: the two marks are
+	 * throttled independently, so on a healthy store they can sit up to one
+	 * throttle window apart (a review-fragment refresh advances RENDERED_AT
+	 * alone, then a page load re-writes SERVED_AT while RENDERED_AT is still
+	 * inside its window). Twice the throttle keeps that skew from ever reading
+	 * as breakage, while still excusing a real shopper within minutes of a
+	 * theme change that drops the form hooks.
 	 */
-	public const BREAKER_STREAK = 25;
+	private const PLANT_BROKEN_GAP = 10 * MINUTE_IN_SECONDS;
 
 	/**
-	 * How long a surface must go without a successful verification before the
-	 * breaker's second half is satisfied.
+	 * Write each serve/render mark at most this often. Both run on checkout
+	 * page loads; the broken gap is twice this, so a coarse throttle keeps the
+	 * option store quiet without ever masking a real divergence.
 	 */
-	public const BREAKER_STALE_AFTER = 3 * HOUR_IN_SECONDS;
+	public const MARK_WRITE_THROTTLE = 5 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Surfaces this plugin intercepts, for the admin-facing report.
@@ -72,54 +94,113 @@ final class PlantHealthService {
 	public const SURFACES = array( 'classic_ajax', 'store_api' );
 
 	/**
-	 * Record what a submission proved about the surface it arrived on.
+	 * Record whether a submission carried valid proof on the surface it arrived on.
+	 *
+	 * Only a verification is recorded. A failure is the one event an attacker
+	 * can produce at will, so nothing in this record is allowed to move on one
+	 * -- that is the invariant that makes a flood powerless here.
 	 *
 	 * @param string $surface  Submission surface.
 	 * @param bool   $verified Whether the submission carried valid proof.
 	 */
 	public function note( string $surface, bool $verified ): void {
-		if ( $verified ) {
-			$this->note_verified( $surface );
+		if ( ! $verified ) {
 			return;
 		}
-		$this->note_unverified( $surface );
+
+		$health = $this->health( $surface );
+
+		// At most one write an hour: this runs on the checkout hot path, and on
+		// a busy store the happy path is every completed order.
+		if ( ( time() - $health['verified_at'] ) < HOUR_IN_SECONDS ) {
+			return;
+		}
+
+		$health['verified_at'] = time();
+		$this->save( $surface, $health );
 	}
 
 	/**
-	 * Whether a failed submission on this surface may be acted on.
+	 * Record that a checkout form page was served for a surface.
+	 *
+	 * Called from the front end only for requests WooCommerce will render the
+	 * checkout form on -- not endpoints, not an empty cart, not a visitor the
+	 * store requires to log in first. Anything looser lets ordinary traffic
+	 * (order-received pages, crawlers hitting an empty checkout) advance this
+	 * mark without a matching render and fake a broken plant.
+	 *
+	 * @param string $surface Submission surface.
+	 */
+	public function note_served( string $surface ): void {
+		$this->mark( $surface, 'served_at' );
+	}
+
+	/**
+	 * Record that this plugin rendered its proof onto a checkout form.
+	 *
+	 * Called when the hidden field is actually emitted -- on the initial page
+	 * render or on a review-fragment refresh. A theme that has dropped the
+	 * form hooks stops this advancing, which is how a broken plant becomes
+	 * visible.
+	 *
+	 * @param string $surface Submission surface.
+	 */
+	public function note_rendered( string $surface ): void {
+		$this->mark( $surface, 'rendered_at' );
+	}
+
+	/**
+	 * Whether a failed submission on this surface may be acted on at all.
+	 *
+	 * Calibration only: a surface is enforced on once proof has verified
+	 * there, and thereafter always. Whether a particular failure is a bot or
+	 * a real shopper on a broken plant is decided per submission in
+	 * DetectionService, using is_plant_broken() below.
 	 *
 	 * @param string $surface Submission surface.
 	 * @return bool
 	 */
 	public function is_enforceable( string $surface ): bool {
+		return $this->health( $surface )['verified_at'] > 0;
+	}
+
+	/**
+	 * Whether an armed surface is serving checkout forms without its proof.
+	 *
+	 * True when SERVED_AT has pulled ahead of RENDERED_AT by more than the
+	 * gap: checkout form pages are going out, the proof is not on them. The
+	 * comparison is between the two marks, never against the clock -- a store
+	 * that is merely quiet freezes both marks and never diverges, which is
+	 * what stops a patient attacker from waiting a lull out and being excused
+	 * on a cookie it harvested earlier.
+	 *
+	 * A surface that was broken before these marks existed reads as broken on
+	 * its first served page (RENDERED_AT still zero), which is exactly right:
+	 * that store's shoppers were already being rejected, and the excuse plus
+	 * the admin notice are both overdue.
+	 *
+	 * @param string $surface Submission surface.
+	 * @return bool
+	 */
+	public function is_plant_broken( string $surface ): bool {
 		$health = $this->health( $surface );
 
-		if ( 0 === $health['verified_at'] ) {
-			return false;
-		}
-
-		return ! $this->breaker_tripped( $health );
+		return $health['verified_at'] > 0
+			&& ( $health['served_at'] - $health['rendered_at'] ) >= self::PLANT_BROKEN_GAP;
 	}
 
 	/**
 	 * Whether proof has ever verified on any checkout surface.
 	 *
-	 * Until it has, nothing is enforced anywhere: the calibration gate below
-	 * refuses to act on a surface it has not seen work. That is the correct
-	 * default, and it is also indistinguishable from a working install unless
-	 * something says so -- a store owner testing a bot submission on a fresh
-	 * install sees it sail through and concludes the plugin does nothing. The
-	 * admin surfaces use this to say which state they are in.
-	 *
-	 * Asked across all surfaces rather than per surface on purpose: a store that
-	 * only uses the block checkout will never calibrate the classic one, and
-	 * reporting that as a problem would be noise.
+	 * Until it has, nothing is enforced anywhere. The admin surfaces use this
+	 * to explain why a test bot submission went through on a fresh install, so
+	 * the owner does not conclude the plugin does nothing.
 	 *
 	 * @return bool
 	 */
 	public function has_armed_surface(): bool {
 		foreach ( self::SURFACES as $surface ) {
-			if ( $this->health( $surface )['verified_at'] > 0 ) {
+			if ( $this->is_enforceable( $surface ) ) {
 				return true;
 			}
 		}
@@ -128,31 +209,20 @@ final class PlantHealthService {
 	}
 
 	/**
-	 * Surfaces that have verified at least once, for the admin read-out.
+	 * Armed surfaces currently serving checkout forms without their proof.
 	 *
-	 * @return string[]
-	 */
-	public function armed_surfaces(): array {
-		$armed = array();
-		foreach ( self::SURFACES as $surface ) {
-			if ( $this->health( $surface )['verified_at'] > 0 ) {
-				$armed[] = $surface;
-			}
-		}
-
-		return $armed;
-	}
-
-	/**
-	 * Surfaces whose enforcement is currently suppressed by the breaker, for the
-	 * admin notice.
+	 * Feeds the admin notice. Enforcement is not suppressed on these -- a real
+	 * shopper there is excused per submission by is_plant_broken() plus the
+	 * cookie their browser holds -- but the store owner must know, because
+	 * until the render is restored a bot that loaded the checkout page cannot
+	 * be told apart from a shopper.
 	 *
 	 * @return string[]
 	 */
 	public function degraded_surfaces(): array {
 		$degraded = array();
 		foreach ( self::SURFACES as $surface ) {
-			if ( $this->breaker_tripped( $this->health( $surface ) ) ) {
+			if ( $this->is_plant_broken( $surface ) ) {
 				$degraded[] = $surface;
 			}
 		}
@@ -161,68 +231,27 @@ final class PlantHealthService {
 	}
 
 	/**
-	 * Note that a surface carried acceptable proof.
-	 *
-	 * Writes at most once an hour on a healthy store: this runs on the checkout
-	 * hot path, and on a busy store the happy path is every completed order. The
-	 * throttle is deliberately skipped while a failure streak stands, because
-	 * clearing that streak is the signal that keeps the breaker from firing on a
-	 * store that is merely under attack.
+	 * Refresh one timestamp mark, throttled.
 	 *
 	 * @param string $surface Submission surface.
+	 * @param string $field   'served_at' or 'rendered_at'.
 	 */
-	private function note_verified( string $surface ): void {
+	private function mark( string $surface, string $field ): void {
 		$health = $this->health( $surface );
 
-		if ( 0 === $health['streak'] && ( time() - $health['verified_at'] ) < HOUR_IN_SECONDS ) {
+		if ( ( time() - $health[ $field ] ) < self::MARK_WRITE_THROTTLE ) {
 			return;
 		}
 
-		$this->save(
-			$surface,
-			array(
-				'verified_at' => time(),
-				'streak'      => 0,
-			)
-		);
-	}
-
-	/**
-	 * Note that a surface failed to carry proof.
-	 *
-	 * Stops writing once the threshold is reached: past that point the counter
-	 * has already said everything it can, and a flood must not keep touching the
-	 * option store.
-	 *
-	 * @param string $surface Submission surface.
-	 */
-	private function note_unverified( string $surface ): void {
-		$health = $this->health( $surface );
-
-		if ( $health['streak'] >= self::BREAKER_STREAK ) {
-			return;
-		}
-
-		++$health['streak'];
+		$health[ $field ] = time();
 		$this->save( $surface, $health );
-	}
-
-	/**
-	 * Whether both halves of the breaker are satisfied for a surface.
-	 *
-	 * @param array{verified_at:int,streak:int} $health Surface health record.
-	 * @return bool
-	 */
-	private function breaker_tripped( array $health ): bool {
-		return $health['streak'] >= self::BREAKER_STREAK
-			&& ( time() - $health['verified_at'] ) >= self::BREAKER_STALE_AFTER;
 	}
 
 	/**
 	 * One surface's health record, in its guaranteed shape.
 	 *
 	 * @param string $surface Submission surface.
-	 * @return array{verified_at:int,streak:int}
+	 * @return array{verified_at:int,served_at:int,rendered_at:int}
 	 */
 	private function health( string $surface ): array {
 		$stored = get_option( self::OPTION_KEY, array() );
@@ -232,15 +261,16 @@ final class PlantHealthService {
 
 		return array(
 			'verified_at' => isset( $entry['verified_at'] ) ? (int) $entry['verified_at'] : 0,
-			'streak'      => isset( $entry['streak'] ) ? (int) $entry['streak'] : 0,
+			'served_at'   => isset( $entry['served_at'] ) ? (int) $entry['served_at'] : 0,
+			'rendered_at' => isset( $entry['rendered_at'] ) ? (int) $entry['rendered_at'] : 0,
 		);
 	}
 
 	/**
 	 * Persist one surface's health record.
 	 *
-	 * @param string                            $surface Submission surface.
-	 * @param array{verified_at:int,streak:int} $entry   Replacement record.
+	 * @param string                                               $surface Submission surface.
+	 * @param array{verified_at:int,served_at:int,rendered_at:int} $entry   Replacement record.
 	 */
 	private function save( string $surface, array $entry ): void {
 		$stored = get_option( self::OPTION_KEY, array() );

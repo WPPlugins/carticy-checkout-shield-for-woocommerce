@@ -7,7 +7,7 @@ Tested up to: 7.0.3
 Requires PHP: 8.0
 WC requires at least: 8.0
 WC tested up to: 10.4.3
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,14 +29,14 @@ Being straight about this is more useful than a bigger promise.
 
 **It does not stop** a bot that drives a real browser. Something that genuinely loads your checkout page receives a genuine proof, because that is exactly what the proof records. Once loaded, that proof stays valid for the life of the shopping session, so a script can reuse it. No proof of this kind can tell the second submission from the first, since the thing being proven is identical.
 
-For that tier you want a bot mitigation service in front of the site (Cloudflare Bot Fight Mode, Sucuri) alongside this plugin. The dashboard reports how many orders shared a single checkout visit, which is what reuse looks like when it happens, so you can see it rather than guess.
+For that tier you want a bot mitigation service in front of the site (Cloudflare Bot Fight Mode, Sucuri) alongside this plugin. What this plugin can do is show you when it is happening: the dashboard reports payments that failed repeatedly from a single checkout visit, which is what working through stolen card numbers looks like.
 
 = Why Store Owners Choose This Plugin =
 
 * **Catches what CAPTCHA misses** — blocks bots hitting your checkout API directly, without asking shoppers to prove anything
 * **Works with any caching** — LiteSpeed, Cloudflare, WP Rocket, W3TC — no conflicts
 * **Nothing to configure** — no rules to write and no thresholds to tune
-* **Never blocks your customers by mistake** — it checks that your checkout is working before it blocks anything, and stands down if that ever stops being true
+* **Never blocks your customers by mistake** — it only starts once it has seen a real checkout on your store work, and if your theme ever stops carrying the proof it detects that, keeps letting real shoppers through, and tells you what to fix
 * **No external services** — everything runs on your server, no subscriptions
 * **Adds milliseconds** — the check is local, with no third-party call to wait on
 
@@ -95,11 +95,13 @@ No. Validation happens locally in microseconds. No external API calls, no waitin
 = Will this block real customers? =
 
 It is built so it cannot. Before blocking anything it waits until it has seen a
-checkout on your store carry its proof successfully, and if that ever stops
-happening — a theme update, a caching layer serving a stored checkout page — it
-pauses blocking on its own and tells you, rather than turning customers away. If
-you still want to watch first, Learning mode logs what would be blocked without
-blocking anyone.
+checkout on your store carry its proof successfully. After that it watches its
+own proof: if a theme update or a page builder ever rebuilds your checkout so
+the proof stops rendering on it, the plugin notices that on its own, keeps
+letting real shoppers through on the cookie their browser holds, and shows you
+an admin notice saying exactly what to fix — while your store keeps selling.
+If you still want to watch first, Learning mode logs what would be blocked
+without blocking anyone.
 
 = I sent a test bot request and it went through. Is it broken? =
 
@@ -128,12 +130,14 @@ Up to you. This plugin catches bots that CAPTCHA misses (the ones hitting your A
 
 Two causes, and the dashboard tells you which one you have.
 
-**The orders share one checkout visit.** Something loaded your checkout page for
-real and is now reusing the proof it was given. That proof is valid, so this
-plugin passes it, exactly as it would for a shopper who retried a declined card.
-Look at "Orders sharing one checkout visit" on the dashboard widget: a large
-number against a single visit is what this looks like. A bot mitigation service
-in front of the site is the layer that addresses it.
+**Something is reusing one checkout visit.** It loaded your checkout page for
+real and is reusing the proof it was given. That proof is valid, so this plugin
+passes it, exactly as it would for a shopper who retried a declined card. Look
+at "Repeated payment failures from one checkout visit" on the dashboard widget:
+several failures against a single visit inside a day is what card testing looks
+like. You can set a limit under WooCommerce, Settings, Advanced, Checkout Shield
+to turn those submissions away, and a bot mitigation service in front of the
+site is the layer that stops them arriving at all.
 
 **The orders were never placed through your checkout at all.** If someone has
 gained access to your WordPress they can create orders directly, and no plugin
@@ -163,8 +167,14 @@ For the detail behind any of it, go to WooCommerce → Status → Logs and filte
 
 == Changelog ==
 
+= 1.3.1 =
+* Fixed: a sustained card-testing attack could switch protection off. The safety net that stands down when your checkout genuinely cannot carry its proof was reading a run of failed checks as the signal — and an attack is a run of failed checks, so enough junk requests during a quiet hour could disarm protection, and the bots that followed were waved through. Protection now stays armed no matter what is thrown at it.
+* The safety net itself is smarter, not gone: the plugin now watches its own proof render onto your checkout page. If a theme update or page builder ever rebuilds your checkout so the proof stops rendering, it detects that directly, keeps letting real shoppers through on the cookie their browser holds, and shows an admin notice saying what to fix. Bots cannot fake that condition — loading your checkout page to imitate a shopper is exactly what proves the checkout still works.
+* Log entries for submissions that were let through without a full check now name the exact reason, so support can read what happened instead of guessing.
+
 = 1.3.0 =
-* Your dashboard now shows when several orders were placed from a single checkout visit, which is what an automated order run looks like.
+* Your dashboard now shows when several payments failed from a single checkout visit, which is what card testing looks like, and warns you while it is still happening.
+* You can now choose to turn away submissions from a checkout visit whose payments keep failing. It is off unless you set a limit, because a trade counter or a gateway declining honest cards can look the same.
 
 = 1.2.1 =
 * For new stores, the dashboard widget now says when protection is not blocking immediately. It waits until it has seen one checkout on your store work before it blocks anything.

@@ -120,21 +120,22 @@ final class ClassicCheckoutInterceptor {
         }
         // Handle based on mode.
         if ( !$validation_passed ) {
-            // A failure is not actionable until two things hold: the signing
-            // secret has outlived any token that could predate it, and this
-            // surface is known to be carrying proof at all. Either one missing
-            // means the failure says more about the site than about the shopper.
-            if ( !$this->detection_service->is_failure_actionable( 'classic_ajax' ) ) {
+            // A failure that says more about the site than about the shopper is
+            // excused, and the reason lands in the log verbatim -- an uncalibrated
+            // surface, a signing secret too young to trust, or a checkout that
+            // has verifiably stopped rendering its proof. See failure_excuse().
+            $excuse = $this->detection_service->failure_excuse( 'classic_ajax' );
+            if ( '' !== $excuse ) {
                 $this->logging_service->log_detection(
                     'classic_ajax',
                     true,
                     array_merge( $detection_context, array(
-                        'mode_override' => 'signing_grace_window',
+                        'mode_override' => $excuse,
                     ) ),
                     $checkout_data
                 );
                 $this->attribution_service->set_attribution( 'classic_ajax', 'excused', array_merge( $detection_context, array(
-                    'mode_override' => 'signing_grace_window',
+                    'mode_override' => $excuse,
                 ) ) );
                 return;
             }

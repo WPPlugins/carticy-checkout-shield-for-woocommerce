@@ -145,21 +145,23 @@ final class StoreApiInterceptor {
         }
         // Handle based on mode.
         if ( !$validation_passed ) {
-            // A failure is not actionable until two things hold: the signing
-            // secret has outlived any token that could predate it, and this
-            // surface is known to be carrying proof at all. Either one missing
-            // means the failure says more about the site than about the shopper.
-            if ( !$this->detection_service->is_failure_actionable( 'store_api' ) ) {
+            // A failure that says more about the site than about the shopper is
+            // excused, and the reason lands in the log verbatim -- an uncalibrated
+            // surface or a signing secret too young to trust; the broken-plant
+            // excuse never fires here because no server-side render signal exists
+            // for this surface. See failure_excuse().
+            $excuse = $this->detection_service->failure_excuse( 'store_api' );
+            if ( '' !== $excuse ) {
                 $this->logging_service->log_detection(
                     'store_api',
                     true,
                     array_merge( $detection_context, array(
-                        'mode_override' => 'signing_grace_window',
+                        'mode_override' => $excuse,
                     ) ),
                     $checkout_data
                 );
                 $this->attribution_service->set_attribution( 'store_api', 'excused', array_merge( $detection_context, array(
-                    'mode_override' => 'signing_grace_window',
+                    'mode_override' => $excuse,
                 ) ) );
                 return $result;
             }

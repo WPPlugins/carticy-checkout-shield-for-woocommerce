@@ -16,17 +16,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Tells the store owner when protection has stood itself down.
+ * Tells the store owner when their checkout is serving form pages without the
+ * proof this plugin plants on them.
  *
- * The circuit breaker exists so a broken proof plant cannot reject every
- * customer. That is the right behaviour and the wrong silence: without this
- * notice the store would simply be unprotected, indefinitely, with the settings
- * screen still reading "enabled". A capability that can switch itself off has to
- * say so.
+ * This is not an outage: shoppers holding the proof cookie are excused and let
+ * through, so the store keeps selling. But until the render is restored a bot
+ * that loads the checkout page cannot be told apart from a shopper, so the
+ * owner should fix the cause -- almost always a theme update or a checkout
+ * rebuilt by a page builder that dropped the standard WooCommerce form hooks.
+ * Without a notice the degradation is silent.
  *
- * Deliberately not dismissible. The condition is live, not informational, and it
- * clears itself the moment one checkout verifies again — so a dismiss button
- * would only ever hide a real outage.
+ * Deliberately not dismissible. The condition is live, not informational, and
+ * it clears itself the moment the proof renders on the checkout again — so a
+ * dismiss button would only ever hide a real problem.
  */
 final class PlantHealthNotice {
 
@@ -54,7 +56,8 @@ final class PlantHealthNotice {
 	}
 
 	/**
-	 * Render the notice when at least one surface has stood down.
+	 * Render the notice when at least one surface is serving checkout forms
+	 * without the proof field on them.
 	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
@@ -72,15 +75,15 @@ final class PlantHealthNotice {
 
 		printf(
 			'<div class="notice notice-warning"><p><strong>%s</strong></p><p>%s</p><p>%s</p></div>',
-			esc_html__( 'Carticy Checkout Shield has paused blocking', 'carticy-checkout-shield-for-woocommerce' ),
+			esc_html__( 'Carticy Checkout Shield: your checkout page has stopped carrying its proof', 'carticy-checkout-shield-for-woocommerce' ),
 			esc_html(
 				sprintf(
 					/* translators: %s: comma-separated checkout surface names. */
-					__( 'Checkout submissions on %s have stopped carrying their proof, and none has verified for hours. Rather than turn every customer away, blocking is paused on that checkout until one succeeds again.', 'carticy-checkout-shield-for-woocommerce' ),
+					__( 'On %s, checkout pages are being served without the hidden proof this plugin places on the order form. Real shoppers are still recognised by the cookie their browser holds and let through, so nobody is turned away — but until this is fixed, a bot that loads your checkout page cannot be told apart from a shopper.', 'carticy-checkout-shield-for-woocommerce' ),
 					implode( ', ', array_map( array( $this, 'label' ), $degraded ) )
 				)
 			),
-			esc_html__( 'This usually means a theme update, a caching layer serving a stored checkout page, or another plugin removing the field. It clears itself as soon as one checkout verifies, with nothing for you to switch back on.', 'carticy-checkout-shield-for-woocommerce' )
+			esc_html__( 'This usually means a theme update or a checkout page rebuilt with a page builder removed the standard WooCommerce checkout form hooks. It clears itself as soon as the proof renders on your checkout again, with nothing for you to switch back on.', 'carticy-checkout-shield-for-woocommerce' )
 		);
 	}
 

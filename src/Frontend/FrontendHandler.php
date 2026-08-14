@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Carticy\CheckoutShield\Frontend;
 
+use Carticy\CheckoutShield\Services\PlantHealthService;
 use Carticy\CheckoutShield\Services\TokenService;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -26,6 +27,16 @@ final class FrontendHandler {
 	 * @var TokenService
 	 */
 	private TokenService $token_service;
+
+	/**
+	 * Receives the two marks the broken-plant signal is computed from: a
+	 * checkout form page being served, and this plugin's proof actually
+	 * rendering on it. Only the classic surface is marked, because only its
+	 * render is observable from PHP; see PlantHealthService for why.
+	 *
+	 * @var PlantHealthService
+	 */
+	private PlantHealthService $plant_health;
 
 	/**
 	 * Resolved checkout type for this request, or null before it is resolved.
@@ -48,10 +59,12 @@ final class FrontendHandler {
 	/**
 	 * Constructor.
 	 *
-	 * @param TokenService $token_service Token service instance.
+	 * @param TokenService       $token_service Token service instance.
+	 * @param PlantHealthService $plant_health  Plant health service instance.
 	 */
-	public function __construct( TokenService $token_service ) {
+	public function __construct( TokenService $token_service, PlantHealthService $plant_health ) {
 		$this->token_service = $token_service;
+		$this->plant_health  = $plant_health;
 	}
 
 	/**
@@ -77,9 +90,48 @@ final class FrontendHandler {
 	 * Issue the visitor's proof token when this request renders a checkout.
 	 */
 	public function plant_proof(): void {
-		if ( $this->is_enabled() && $this->resolve_checkout_type() ) {
-			$this->token_service->plant();
+		if ( ! $this->is_enabled() || ! $this->resolve_checkout_type() ) {
+			return;
 		}
+
+		$this->token_service->plant();
+
+		if ( 'classic' === $this->resolve_checkout_type() && $this->serves_classic_form() ) {
+			$this->plant_health->note_served( 'classic_ajax' );
+		}
+	}
+
+	/**
+	 * Whether this request will render the classic checkout form.
+	 *
+	 * This is the "served" half of the broken-plant signal, so it must be true
+	 * only when WooCommerce is actually about to render the form the proof
+	 * field belongs on. Every excluded case is a page that legitimately renders
+	 * without the form, and counting one would let ordinary traffic pull the
+	 * served mark ahead of the render mark and fake a broken plant: the
+	 * order-received and order-pay endpoints render no checkout form, an empty
+	 * cart renders the empty-cart notice (every crawler that hits /checkout/
+	 * lands there), and a store that requires login renders a login prompt to
+	 * guests. The login condition mirrors the render guard inside
+	 * form-checkout.php, read from WooCommerce's own checkout object rather
+	 * than retyped.
+	 *
+	 * @return bool
+	 */
+	private function serves_classic_form(): bool {
+		if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || is_wc_endpoint_url() ) {
+			return false;
+		}
+
+		if ( ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) {
+			return false;
+		}
+
+		$checkout = WC()->checkout();
+
+		return is_user_logged_in()
+			|| $checkout->is_registration_enabled()
+			|| ! $checkout->is_registration_required();
 	}
 
 	/**
@@ -108,6 +160,14 @@ final class FrontendHandler {
 			esc_attr( TokenService::FIELD_NAME ),
 			esc_attr( $token )
 		);
+
+		// The "rendered" half of the broken-plant signal, recorded at the only
+		// point that proves it: the field just went into checkout markup. This
+		// runs for the initial page render and for review-fragment refreshes
+		// alike, so a theme carrying either hook keeps the mark fresh -- and a
+		// theme carrying neither is exactly the broken plant the mark exists
+		// to expose.
+		$this->plant_health->note_rendered( 'classic_ajax' );
 	}
 
 	/**
