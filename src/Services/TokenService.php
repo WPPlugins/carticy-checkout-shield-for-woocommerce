@@ -202,9 +202,9 @@ final class TokenService {
 	 *
 	 * True for one token lifetime after the signing secret was minted, and
 	 * whenever no secret could be stored at all. Both mean a token issued
-	 * under circumstances that no longer exist — a checkout page open across
+	 * under circumstances that no longer exist, a checkout page open across
 	 * the update that introduced signing, or a restore that dropped the option
-	 * — would read as forged through no fault of the shopper.
+	 * would read as forged through no fault of the shopper.
 	 *
 	 * @return bool
 	 */
@@ -255,7 +255,7 @@ final class TokenService {
 	 *
 	 * There is deliberately no second shape. An unsigned value cannot be told
 	 * apart from one an attacker made up, so every shape accepted here is one
-	 * enforcement then has to reason about — and an unsignable one, excused
+	 * enforcement then has to reason about, and an unsignable one, excused
 	 * while the signing secret is new, is a bypass that costs a request
 	 * parameter to walk through.
 	 *

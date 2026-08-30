@@ -110,9 +110,12 @@ final class PlantHealthService {
 
 		$health = $this->health( $surface );
 
-		// At most one write an hour: this runs on the checkout hot path, and on
-		// a busy store the happy path is every completed order.
-		if ( ( time() - $health['verified_at'] ) < HOUR_IN_SECONDS ) {
+		// A latch, written once. Both readers ask only whether the stamp is
+		// set -- a surface arms on its first verification and stays armed --
+		// and nothing reads how recently. Re-stamping it would be a recurring
+		// write on the checkout hot path, which on a busy store is every
+		// completed order, in exchange for no decision changing.
+		if ( $health['verified_at'] > 0 ) {
 			return;
 		}
 

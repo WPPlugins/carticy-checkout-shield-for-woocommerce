@@ -34,7 +34,8 @@ if ( !function_exists( 'carticy_checkoutshield_fs' ) ) {
                 'has_paid_plans'   => true,
                 'is_org_compliant' => true,
                 'menu'             => array(
-                    'first-path' => 'admin.php?page=wc-settings&tab=advanced&section=checkout_shield',
+                    'slug'       => 'checkout-shield',
+                    'first-path' => 'admin.php?page=checkout-shield',
                 ),
                 'is_live'          => true,
             ) );
@@ -107,6 +108,7 @@ function carticy_checkout_shield_uninstall_cleanup() {
         'carticy_checkout_shield_mode',
         'carticy_checkout_shield_proxy_support',
         'carticy_checkout_shield_whitelisted_ips',
+        'carticy_checkout_shield_whitelisted_ips_text',
         'carticy_checkout_shield_api_keys',
         'carticy_checkout_shield_activated',
         'carticy_checkout_shield_blocklist_enabled',
@@ -116,10 +118,21 @@ function carticy_checkout_shield_uninstall_cleanup() {
         'carticy_checkout_shield_plant_health',
         'carticy_checkout_shield_daily_stats',
         'carticy_checkout_shield_decline_clusters',
-        'carticy_checkout_shield_decline_block_threshold'
+        'carticy_checkout_shield_decline_block_threshold',
+        'carticy_checkout_shield_velocity_ban_enabled',
+        'carticy_checkout_shield_velocity_ban_minutes',
+        'carticy_checkout_shield_registration_protection',
+        'carticy_checkout_shield_block_disposable',
+        'carticy_checkout_shield_block_suspicious_ua'
     );
     foreach ( $options as $option ) {
         delete_option( $option );
+    }
+    // Clear the housekeeping cron.
+    $prune_hook = 'carticy_checkout_shield_prune_events';
+    $prune_ts = wp_next_scheduled( $prune_hook );
+    if ( $prune_ts ) {
+        wp_unschedule_event( $prune_ts, $prune_hook );
     }
     // Delete order meta.
     carticy_checkout_shield_delete_order_meta_on_uninstall();
@@ -190,6 +203,10 @@ function carticy_checkout_shield_drop_tables_on_uninstall() : void {
     $blocklist_table = $wpdb->prefix . 'carticy_ccs_blocklist';
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is safe internal constant.
     $wpdb->query( "DROP TABLE IF EXISTS {$blocklist_table}" );
+    // Drop events (attack timeline) table.
+    $events_table = $wpdb->prefix . 'carticy_ccs_events';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is safe internal constant.
+    $wpdb->query( "DROP TABLE IF EXISTS {$events_table}" );
 }
 
 // Register uninstall hook with Freemius.

@@ -10,19 +10,25 @@ namespace Carticy\CheckoutShield;
 
 use Carticy\CheckoutShield\Admin\DashboardWidget;
 use Carticy\CheckoutShield\Admin\DeclineClusterNotice;
+use Carticy\CheckoutShield\Admin\HubPage;
 use Carticy\CheckoutShield\Admin\OrdersColumn;
 use Carticy\CheckoutShield\Admin\PlantHealthNotice;
 use Carticy\CheckoutShield\Admin\SettingsPage;
 use Carticy\CheckoutShield\Core\Container;
+use Carticy\CheckoutShield\Core\Database;
 use Carticy\CheckoutShield\FraudPrevention\BlocklistAdminPage;
 use Carticy\CheckoutShield\FraudPrevention\BlocklistChecker;
 use Carticy\CheckoutShield\FraudPrevention\BlocklistService;
 use Carticy\CheckoutShield\FraudPrevention\OrderBlockMetabox;
+use Carticy\CheckoutShield\FraudPrevention\VelocityGuard;
 use Carticy\CheckoutShield\Frontend\FrontendHandler;
 use Carticy\CheckoutShield\Interceptors\ClassicCheckoutInterceptor;
+use Carticy\CheckoutShield\Interceptors\RegistrationInterceptor;
 use Carticy\CheckoutShield\Interceptors\StoreApiInterceptor;
 use Carticy\CheckoutShield\Services\DetectionService;
+use Carticy\CheckoutShield\Services\DisposableEmailService;
 use Carticy\CheckoutShield\Services\TokenService;
+use Carticy\CheckoutShield\Services\EventLogService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
 use Carticy\CheckoutShield\Services\PlantHealthService;
@@ -68,6 +74,12 @@ final class Init {
      * Private constructor to prevent direct instantiation.
      */
     private function __construct() {
+        // Apply any pending schema upgrade before services run, so a store that
+        // updated the plugin without reactivating still gets new tables/columns
+        // (e.g. the events table and blocklist expiry) in place before the first
+        // checkout request tries to use them. Version-gated, so this is a single
+        // option read on every load after the upgrade has run once.
+        Database::maybe_upgrade();
         $this->container = new Container();
         $this->register_services();
         $this->init_hooks();
@@ -94,11 +106,18 @@ final class Init {
     private function register_services() : void {
         // Core services - WhitelistService first (no dependencies).
         $this->container->register( WhitelistService::class, static fn(): WhitelistService => new WhitelistService() );
-        // TokenService — owns minting and verification, no dependencies.
+        // TokenService, owns minting and verification, no dependencies.
         $this->container->register( TokenService::class, static fn(): TokenService => new TokenService() );
-        // LoggingService — handles its own proxy-aware IP resolution.
+        // LoggingService, handles its own proxy-aware IP resolution.
         $this->container->register( LoggingService::class, static fn(): LoggingService => new LoggingService() );
-        // PlantHealthService — tracks whether proof reaches each surface at all,
+        // EventLogService, the enforcement timeline behind the Activity tab and
+        // the live panel. Infrastructure shared by free and Pro builds; only the
+        // screens that read it are Pro-gated.
+        $this->container->register( EventLogService::class, fn(): EventLogService => new EventLogService($this->container->get( LoggingService::class )) );
+        // DisposableEmailService, throwaway-domain matching. Plain infrastructure
+        // (the checks that use it are Pro-gated).
+        $this->container->register( DisposableEmailService::class, static fn(): DisposableEmailService => new DisposableEmailService() );
+        // PlantHealthService, tracks whether proof reaches each surface at all,
         // which is what enforcement is gated on. No dependencies.
         $this->container->register( PlantHealthService::class, static fn(): PlantHealthService => new PlantHealthService() );
         // Counts checkouts that failed payment, grouped by the visit they came
@@ -120,13 +139,17 @@ final class Init {
             $this->container->get( DetectionService::class ),
             $this->container->get( LoggingService::class ),
             $this->container->get( WhitelistService::class ),
-            $this->container->get( OrderAttributionService::class )
+            $this->container->get( OrderAttributionService::class ),
+            $this->container->get( EventLogService::class ),
+            $this->container->get( DisposableEmailService::class )
         ) );
         $this->container->register( ClassicCheckoutInterceptor::class, fn(): ClassicCheckoutInterceptor => new ClassicCheckoutInterceptor(
             $this->container->get( DetectionService::class ),
             $this->container->get( LoggingService::class ),
             $this->container->get( WhitelistService::class ),
-            $this->container->get( OrderAttributionService::class )
+            $this->container->get( OrderAttributionService::class ),
+            $this->container->get( EventLogService::class ),
+            $this->container->get( DisposableEmailService::class )
         ) );
         // Frontend.
         $this->container->register( FrontendHandler::class, fn(): FrontendHandler => new FrontendHandler($this->container->get( TokenService::class ), $this->container->get( PlantHealthService::class )) );
@@ -137,6 +160,15 @@ final class Init {
             $this->container->get( LoggingService::class ),
             $this->container->get( PlantHealthService::class ),
             $this->container->get( DeclineClusterService::class )
+        ) );
+        // Consolidated top-level admin hub (Overview / Activity / Protection Test,
+        // plus links to the Blocklist submenu and settings).
+        $this->container->register( HubPage::class, fn(): HubPage => new HubPage(
+            $this->container->get( StatsService::class ),
+            $this->container->get( EventLogService::class ),
+            $this->container->get( PlantHealthService::class ),
+            $this->container->get( DeclineClusterService::class ),
+            $this->container->get( SettingsPage::class )
         ) );
         $this->container->register( DeclineClusterNotice::class, fn(): DeclineClusterNotice => new DeclineClusterNotice($this->container->get( DeclineClusterService::class )) );
         $this->container->register( PlantHealthNotice::class, fn(): PlantHealthNotice => new PlantHealthNotice($this->container->get( PlantHealthService::class )) );
@@ -158,8 +190,16 @@ final class Init {
         $this->container->get( DeclineClusterService::class )->register();
         // Initialize frontend handler.
         $this->container->get( FrontendHandler::class )->register();
+        // Daily housekeeping: prune aged timeline rows (and, in Pro, expired
+        // blocklist entries). Runs on WP-Cron outside the admin, so it is bound
+        // unconditionally rather than inside the is_admin() block below.
+        add_action( EventLogService::PRUNE_HOOK, function () : void {
+            $this->container->get( EventLogService::class )->prune();
+            do_action( 'carticy_checkout_shield_daily_housekeeping' );
+        } );
         // Initialize admin settings, dashboard widget, and orders column.
         if ( is_admin() ) {
+            $this->container->get( HubPage::class )->register();
             $this->container->get( SettingsPage::class )->register();
             $this->container->get( DashboardWidget::class )->register();
             $this->container->get( PlantHealthNotice::class )->register();

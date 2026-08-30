@@ -9,8 +9,11 @@ declare (strict_types = 1);
 namespace Carticy\CheckoutShield\Interceptors;
 
 use Carticy\CheckoutShield\Services\DetectionService;
+use Carticy\CheckoutShield\Services\DisposableEmailService;
+use Carticy\CheckoutShield\Services\EventLogService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
+use Carticy\CheckoutShield\Services\TokenService;
 use Carticy\CheckoutShield\Services\WhitelistService;
 use WP_Error;
 use WP_REST_Request;
@@ -51,23 +54,43 @@ final class StoreApiInterceptor {
     private OrderAttributionService $attribution_service;
 
     /**
+     * Event log service (attack timeline).
+     *
+     * @var EventLogService
+     */
+    private EventLogService $event_log;
+
+    /**
+     * Disposable email service.
+     *
+     * @var DisposableEmailService
+     */
+    private DisposableEmailService $disposable;
+
+    /**
      * Constructor.
      *
      * @param DetectionService        $detection_service   Detection service instance.
      * @param LoggingService          $logging_service     Logging service instance.
      * @param WhitelistService        $whitelist_service   Whitelist service instance.
      * @param OrderAttributionService $attribution_service Order attribution service instance.
+     * @param EventLogService         $event_log           Event log service instance.
+     * @param DisposableEmailService  $disposable          Disposable email service instance.
      */
     public function __construct(
         DetectionService $detection_service,
         LoggingService $logging_service,
         WhitelistService $whitelist_service,
-        OrderAttributionService $attribution_service
+        OrderAttributionService $attribution_service,
+        EventLogService $event_log,
+        DisposableEmailService $disposable
     ) {
         $this->detection_service = $detection_service;
         $this->logging_service = $logging_service;
         $this->whitelist_service = $whitelist_service;
         $this->attribution_service = $attribution_service;
+        $this->event_log = $event_log;
+        $this->disposable = $disposable;
     }
 
     /**
@@ -93,8 +116,8 @@ final class StoreApiInterceptor {
     public function intercept_store_api( $result, WP_REST_Server $server, WP_REST_Request $request ) {
         // Something earlier on this filter already answered the request, so it
         // will never reach checkout. Evaluating it anyway would replace another
-        // plugin's error with ours, and — since this now feeds the plant-health
-        // counters — would let an unrelated plugin's rejections accumulate as
+        // plugin's error with ours, and, since this now feeds the plant-health
+        // counters, would let an unrelated plugin's rejections accumulate as
         // evidence that our own proof has stopped arriving.
         if ( null !== $result ) {
             return $result;
@@ -191,6 +214,7 @@ final class StoreApiInterceptor {
                 $checkout_data
             );
             $this->attribution_service->set_attribution( 'store_api', 'blocked', $detection_context );
+            $this->record_block( $this->proof_reason( $detection_context ), $detection_context, $checkout_data );
             return new WP_Error('ccs_blocked', __( 'Unable to process your request. Please refresh the page and try again.', 'carticy-checkout-shield-for-woocommerce' ), array(
                 'status' => 403,
             ));
@@ -212,6 +236,16 @@ final class StoreApiInterceptor {
             $this->attribution_service->set_attribution( 'store_api', 'blocked', array_merge( $detection_context, array(
                 'decline_limit_reached' => true,
             ) ) );
+            $this->record_block( 'decline_limit', $detection_context, $checkout_data );
+            // Escalate: a Pro handler may auto-ban this IP for a bounded window so
+            // future visits (with fresh proofs) from the same source are stopped
+            // too. Whitelisted IPs never reach here, so they are never banned.
+            do_action(
+                'carticy_checkout_shield_velocity_breach',
+                $this->whitelist_service->get_client_ip(),
+                $detection_context['proof_id'] ?? '',
+                EventLogService::SURFACE_STORE_API
+            );
             return new WP_Error('ccs_blocked', __( 'Unable to process your request. Please refresh the page and try again.', 'carticy-checkout-shield-for-woocommerce' ), array(
                 'status' => 403,
             ));
@@ -244,6 +278,7 @@ final class StoreApiInterceptor {
             $this->attribution_service->set_attribution( 'store_api', 'blocked', array_merge( $detection_context, array(
                 'strict_session_required' => true,
             ) ) );
+            $this->record_block( 'no_session(strict)', $detection_context, $checkout_data );
             return new WP_Error('ccs_blocked', __( 'Unable to process your request. Please refresh the page and try again.', 'carticy-checkout-shield-for-woocommerce' ), array(
                 'status' => 403,
             ));
@@ -257,6 +292,38 @@ final class StoreApiInterceptor {
         );
         $this->attribution_service->set_attribution( 'store_api', 'passed', $detection_context );
         return $result;
+    }
+
+    /**
+     * Record a blocked request to the attack timeline.
+     *
+     * @param string $reason        Reason code.
+     * @param array  $context       Detection context.
+     * @param array  $checkout_data Optional { email, payment_method }.
+     */
+    private function record_block( string $reason, array $context, array $checkout_data ) : void {
+        $this->event_log->record( EventLogService::SURFACE_STORE_API, $reason, array(
+            'email'          => $checkout_data['email'] ?? '',
+            'payment_method' => $checkout_data['payment_method'] ?? '',
+            'proof_group'    => $context['proof_id'] ?? '',
+        ) );
+    }
+
+    /**
+     * Map a proof verdict to a timeline reason code.
+     *
+     * @param array $context Detection context.
+     * @return string
+     */
+    private function proof_reason( array $context ) : string {
+        switch ( $context['verdict'] ?? '' ) {
+            case TokenService::VERDICT_EXPIRED:
+                return 'expired_token';
+            case TokenService::VERDICT_FORGED:
+                return 'forged_token';
+            default:
+                return 'no_token';
+        }
     }
 
     /**

@@ -439,10 +439,10 @@ final class DashboardWidget {
 			</div>
 			<div>
 				<a href="<?php 
-        echo esc_url( admin_url( 'admin.php?page=wc-settings&tab=advanced&section=checkout_shield' ) );
+        echo esc_url( admin_url( 'admin.php?page=checkout-shield' ) );
         ?>">
 					<?php 
-        esc_html_e( 'Settings', 'carticy-checkout-shield-for-woocommerce' );
+        esc_html_e( 'Checkout Shield', 'carticy-checkout-shield-for-woocommerce' );
         ?>
 				</a>
 				&nbsp;|&nbsp;
@@ -511,10 +511,10 @@ final class DashboardWidget {
             echo esc_html( human_time_diff( $block['time'], time() ) );
             ?></td>
 							<td><?php 
-            echo esc_html( ( !empty( $block['email'] ) ? $block['email'] : '—' ) );
+            echo esc_html( ( !empty( $block['email'] ) ? $block['email'] : '-' ) );
             ?></td>
 							<td><?php 
-            echo esc_html( ( !empty( $block['payment_method'] ) ? $block['payment_method'] : '—' ) );
+            echo esc_html( ( !empty( $block['payment_method'] ) ? $block['payment_method'] : '-' ) );
             ?></td>
 							<td><span class="ccs-reason-badge"><?php 
             echo esc_html( $block['reason'] );

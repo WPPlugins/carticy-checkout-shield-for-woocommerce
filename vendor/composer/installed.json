@@ -1,6 +1,49 @@
 {
     "packages": [
         {
+            "name": "carticy/admin-ui",
+            "version": "dev-master",
+            "version_normalized": "dev-master",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:carticy-dev/admin-ui.git",
+                "reference": "81173ffb0dc9f7f740d0a538acb8b4855e3d36c6"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/carticy-dev/admin-ui/zipball/81173ffb0dc9f7f740d0a538acb8b4855e3d36c6",
+                "reference": "81173ffb0dc9f7f740d0a538acb8b4855e3d36c6",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.0"
+            },
+            "time": "2026-06-20T08:40:41+00:00",
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "1.0.x-dev"
+                }
+            },
+            "installation-source": "dist",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "Carticy Team",
+                    "email": "dev@carticy.com"
+                }
+            ],
+            "description": "Unified Carticy admin design system: mount-scoped cv-* tokens and components, React 18 primitives, and the server-validated onboarding framework. Replaces carticy/design-system, carticy/admin-layout, and carticy/admin-components.",
+            "support": {
+                "source": "https://github.com/carticy-dev/admin-ui/tree/master",
+                "issues": "https://github.com/carticy-dev/admin-ui/issues"
+            },
+            "install-path": "../carticy/admin-ui"
+        },
+        {
             "name": "freemius/wordpress-sdk",
             "version": "2.13.4",
             "version_normalized": "2.13.4.0",

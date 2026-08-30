@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Carticy\CheckoutShield\Core;
 
+use Carticy\CheckoutShield\Services\EventLogService;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -22,6 +24,13 @@ final class Deactivator {
 	 * Run deactivation tasks.
 	 */
 	public static function deactivate(): void {
+		// Clear the housekeeping cron so no orphaned schedule survives the plugin
+		// being switched off.
+		$timestamp = wp_next_scheduled( EventLogService::PRUNE_HOOK );
+		if ( $timestamp ) {
+			wp_unschedule_event( $timestamp, EventLogService::PRUNE_HOOK );
+		}
+
 		// Flush rewrite rules.
 		flush_rewrite_rules();
 

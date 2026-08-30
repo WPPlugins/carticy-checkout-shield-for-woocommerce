@@ -9,8 +9,11 @@ declare (strict_types = 1);
 namespace Carticy\CheckoutShield\Interceptors;
 
 use Carticy\CheckoutShield\Services\DetectionService;
+use Carticy\CheckoutShield\Services\DisposableEmailService;
+use Carticy\CheckoutShield\Services\EventLogService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
+use Carticy\CheckoutShield\Services\TokenService;
 use Carticy\CheckoutShield\Services\WhitelistService;
 use Exception;
 if ( !defined( 'ABSPATH' ) ) {
@@ -49,23 +52,43 @@ final class ClassicCheckoutInterceptor {
     private OrderAttributionService $attribution_service;
 
     /**
+     * Event log service (attack timeline).
+     *
+     * @var EventLogService
+     */
+    private EventLogService $event_log;
+
+    /**
+     * Disposable email service.
+     *
+     * @var DisposableEmailService
+     */
+    private DisposableEmailService $disposable;
+
+    /**
      * Constructor.
      *
      * @param DetectionService        $detection_service   Detection service instance.
      * @param LoggingService          $logging_service     Logging service instance.
      * @param WhitelistService        $whitelist_service   Whitelist service instance.
      * @param OrderAttributionService $attribution_service Order attribution service instance.
+     * @param EventLogService         $event_log           Event log service instance.
+     * @param DisposableEmailService  $disposable          Disposable email service instance.
      */
     public function __construct(
         DetectionService $detection_service,
         LoggingService $logging_service,
         WhitelistService $whitelist_service,
-        OrderAttributionService $attribution_service
+        OrderAttributionService $attribution_service,
+        EventLogService $event_log,
+        DisposableEmailService $disposable
     ) {
         $this->detection_service = $detection_service;
         $this->logging_service = $logging_service;
         $this->whitelist_service = $whitelist_service;
         $this->attribution_service = $attribution_service;
+        $this->event_log = $event_log;
+        $this->disposable = $disposable;
     }
 
     /**
@@ -165,7 +188,7 @@ final class ClassicCheckoutInterceptor {
                 $checkout_data
             );
             $this->attribution_service->set_attribution( 'classic_ajax', 'blocked', $detection_context );
-            $this->block_checkout();
+            $this->block_checkout( $this->proof_reason( $detection_context ), $detection_context, $checkout_data );
         }
         // A visit whose payments keep failing, past a limit the merchant set
         // themselves. Checked after the proof, because this is not a question
@@ -184,7 +207,16 @@ final class ClassicCheckoutInterceptor {
             $this->attribution_service->set_attribution( 'classic_ajax', 'blocked', array_merge( $detection_context, array(
                 'decline_limit_reached' => true,
             ) ) );
-            $this->block_checkout();
+            // Escalate: a Pro handler may auto-ban this IP for a bounded window.
+            // Fired before block_checkout(), which throws to halt the request.
+            // Whitelisted IPs never reach here, so they are never banned.
+            do_action(
+                'carticy_checkout_shield_velocity_breach',
+                $client_ip,
+                $detection_context['proof_id'] ?? '',
+                EventLogService::SURFACE_CLASSIC
+            );
+            $this->block_checkout( 'decline_limit', $detection_context, $checkout_data );
         }
         // Strict mode: also require a cart, and only on a definite answer. The
         // session is loaded by the time this hook runs, so a classic submission
@@ -202,7 +234,7 @@ final class ClassicCheckoutInterceptor {
             $this->attribution_service->set_attribution( 'classic_ajax', 'blocked', array_merge( $detection_context, array(
                 'strict_session_required' => true,
             ) ) );
-            $this->block_checkout();
+            $this->block_checkout( 'no_session(strict)', $detection_context, $checkout_data );
         }
         // Validation passed.
         $this->logging_service->log_detection(
@@ -217,14 +249,40 @@ final class ClassicCheckoutInterceptor {
     /**
      * Block the checkout with an error message.
      *
+     * @param string $reason        Reason code for the attack timeline.
+     * @param array  $context       Detection context.
+     * @param array  $checkout_data Optional { email, payment_method }.
      * @throws Exception Always throws to halt checkout immediately.
      */
-    private function block_checkout() : void {
+    private function block_checkout( string $reason, array $context = array(), array $checkout_data = array() ) : void {
+        // Record to the attack timeline before halting.
+        $this->event_log->record( EventLogService::SURFACE_CLASSIC, $reason, array(
+            'email'          => $checkout_data['email'] ?? '',
+            'payment_method' => $checkout_data['payment_method'] ?? '',
+            'proof_group'    => $context['proof_id'] ?? '',
+        ) );
         // Add user-facing error notice.
         wc_add_notice( __( 'Unable to process your request. Please refresh the page and try again.', 'carticy-checkout-shield-for-woocommerce' ), 'error' );
         // Throw exception to halt checkout immediately.
         // WooCommerce catches this gracefully and displays the error.
         throw new Exception(esc_html__( 'Security validation failed.', 'carticy-checkout-shield-for-woocommerce' ));
+    }
+
+    /**
+     * Map a proof verdict to a timeline reason code.
+     *
+     * @param array $context Detection context.
+     * @return string
+     */
+    private function proof_reason( array $context ) : string {
+        switch ( $context['verdict'] ?? '' ) {
+            case TokenService::VERDICT_EXPIRED:
+                return 'expired_token';
+            case TokenService::VERDICT_FORGED:
+                return 'forged_token';
+            default:
+                return 'no_token';
+        }
     }
 
     /**

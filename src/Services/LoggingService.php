@@ -216,7 +216,7 @@ final class LoggingService {
 	 * Determine a human-readable block reason from detection context.
 	 *
 	 * Reports the verdict the server actually reached. It used to report on the
-	 * cookie — "no_cookie", "token_mismatch" — which described a comparison
+	 * cookie, "no_cookie", "token_mismatch", which described a comparison
 	 * that no longer decides anything, and told a store owner a shopper had
 	 * been stopped for something the shopper's browser did rather than for
 	 * what the submission actually lacked.
@@ -353,7 +353,7 @@ final class LoggingService {
 			return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
 		}
 
-		// CDN-specific headers — safe to trust because the CDN overwrites them.
+		// CDN-specific headers, safe to trust because the CDN overwrites them.
 		// Checked in both 'auto' and 'yes' modes.
 		// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 		$cdn_headers = array(
@@ -371,7 +371,7 @@ final class LoggingService {
 			}
 		}
 
-		// Generic proxy headers — only trust when explicitly enabled ('yes' mode).
+		// Generic proxy headers, only trust when explicitly enabled ('yes' mode).
 		if ( 'yes' === $proxy_mode ) {
 			$generic_headers = array(
 				'HTTP_X_REAL_IP',        // Nginx reverse proxy.

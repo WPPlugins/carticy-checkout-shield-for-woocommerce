@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Without a notice the degradation is silent.
  *
  * Deliberately not dismissible. The condition is live, not informational, and
- * it clears itself the moment the proof renders on the checkout again — so a
+ * it clears itself the moment the proof renders on the checkout again, so a
  * dismiss button would only ever hide a real problem.
  */
 final class PlantHealthNotice {
@@ -79,7 +79,7 @@ final class PlantHealthNotice {
 			esc_html(
 				sprintf(
 					/* translators: %s: comma-separated checkout surface names. */
-					__( 'On %s, checkout pages are being served without the hidden proof this plugin places on the order form. Real shoppers are still recognised by the cookie their browser holds and let through, so nobody is turned away — but until this is fixed, a bot that loads your checkout page cannot be told apart from a shopper.', 'carticy-checkout-shield-for-woocommerce' ),
+					__( 'On %s, checkout pages are being served without the hidden proof this plugin places on the order form. Real shoppers are still recognised by the cookie their browser holds and let through, so nobody is turned away, but until this is fixed, a bot that loads your checkout page cannot be told apart from a shopper.', 'carticy-checkout-shield-for-woocommerce' ),
 					implode( ', ', array_map( array( $this, 'label' ), $degraded ) )
 				)
 			),

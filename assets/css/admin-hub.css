@@ -1,0 +1,126 @@
+/*
+ * Checkout Shield admin app-shell.
+ *
+ * This is the thin per-plugin layout layer that sits on top of the shared
+ * carticy/admin-ui design system (tokens + components, loaded separately). It
+ * carries only the app frame every Carticy plugin owns for itself, the topbar,
+ * the content canvas, and a few wp-admin control-hardening rules, expressed
+ * entirely through design tokens. It defines no colours or components of its
+ * own. Mirrors the carticy-conversions shell so the two look identical.
+ *
+ * Everything here resolves --cv-* tokens because it lives inside .cv-root.
+ */
+
+/* App frame */
+.cv-root.cv-root--app { display: flex; flex-direction: column; background: var(--cv-bg-page); min-height: calc(100vh - 32px); }
+
+/* Topbar: brand + section tabs on the left, plan + help on the right. */
+.topbar {
+	height: 56px; background: var(--cv-bg-surface); border-bottom: 1px solid var(--cv-border-1);
+	display: flex; align-items: center; justify-content: space-between;
+	padding: 0 24px; flex-shrink: 0;
+}
+.topbar__left { display: flex; align-items: center; gap: 22px; min-width: 0; }
+.topbar__brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.brandmark { width: 22px; height: 22px; border-radius: var(--cv-radius-sm); background: var(--cv-accent); display: grid; place-items: center; flex-shrink: 0; }
+.brandmark svg { width: 13px; height: 13px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.topbar__name { font-size: 14px; font-weight: 600; color: var(--cv-fg-1); letter-spacing: -0.005em; }
+.topbar__right { display: flex; align-items: center; gap: 16px; }
+
+.topbar-tabs { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.topbar-tabs__btn {
+	display: inline-flex; align-items: center; justify-content: center;
+	min-height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--cv-radius-sm);
+	background: transparent; color: var(--cv-fg-3); font-family: inherit; font-size: 13px; font-weight: 600;
+	text-decoration: none; cursor: pointer;
+}
+.topbar-tabs__btn:hover { color: var(--cv-fg-1); background: var(--cv-bg-hover); }
+.topbar-tabs__btn.is-active { color: var(--cv-fg-1); background: var(--cv-bg-subtle); border-color: var(--cv-border-1); }
+
+.chip-plan {
+	display: inline-flex; align-items: center; gap: 6px;
+	background: var(--cv-bg-subtle); color: var(--cv-fg-2);
+	font-size: 12px; font-weight: 600; white-space: nowrap;
+	padding: 4px 11px; border-radius: var(--cv-radius-pill);
+}
+.chip-plan--pro { background: var(--cv-accent-soft); color: var(--cv-accent); }
+.help-link { display: inline-flex; align-items: center; gap: 6px; color: var(--cv-fg-2); font-size: 13px; font-weight: 500; text-decoration: none; }
+.help-link svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.help-link:hover { color: var(--cv-fg-1); }
+.help-link.is-active { color: var(--cv-fg-1); font-weight: 600; }
+
+/* Content canvas + centered container. Cards inside stack with a consistent
+   gap. The settings tab wraps its cards in a <form>, so the form must carry the
+   same vertical rhythm or its cards would touch. */
+.canvas { flex: 1; background: var(--cv-bg-page); padding: 40px; }
+.ccs-app { width: 100%; max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+/* Only the settings form stacks its cards. Filter bars keep their own compact
+   horizontal layout (they are also direct children of .ccs-app). */
+.cv-root .ccs-app > form:not(.cv-filter-bar) { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+
+/* Compact filter bar: a single left-aligned row, controls sized to content. */
+.cv-root .cv-filter-bar { justify-content: flex-start; }
+.cv-root .cv-filter-bar .cv-select,
+.cv-root .cv-filter-bar .cv-input { width: auto; min-width: 180px; max-width: 280px; flex: 0 0 auto; }
+
+/* Card section heading (the design system ships no generic card-title). Aligned
+   flush with card content, with an optional right-side action. */
+.cv-root .cv-card > .cv-section__head { padding: 0; margin-bottom: 6px; }
+.cv-root .cv-section__title { font-size: 15px; font-weight: 600; color: var(--cv-fg-1); margin: 0; letter-spacing: -0.005em; }
+
+/* Plain action row (a bare button or a prev/next pair). Distinct from the
+   design system's .cv-btn-group, which is a bordered segmented control. */
+.cv-root .ccs-actions { display: flex; align-items: center; gap: 8px; }
+
+/* Lead paragraph inside a card, and spacing for an injected result banner. */
+.cv-root .ccs-lead { color: var(--cv-fg-2); font-size: var(--cv-size-body); line-height: 1.5; max-width: 68ch; margin: 0 0 16px; }
+.cv-root .ccs-test-result:not(:empty) { margin: 16px 0 4px; }
+.cv-root .cv-card > .cv-help { margin: 12px 0 0; }
+
+/* Pro upsell, a self-contained card so it never floats bare on the canvas. */
+.cv-root .ccs-upsell { text-align: center; padding: 32px 28px; }
+.cv-root .ccs-upsell__title { font-size: 16px; font-weight: 600; color: var(--cv-fg-1); margin: 0; }
+.cv-root .ccs-upsell__body { font-size: var(--cv-size-body); color: var(--cv-fg-3); max-width: 54ch; margin: 8px auto 0; line-height: 1.5; }
+.cv-root .ccs-upsell__cta { margin-top: 16px; }
+
+/* Keep wp-admin link/button states from overriding admin-ui buttons. */
+.cv-root .cv-btn { box-shadow: none; text-decoration: none; }
+.cv-root .cv-btn:focus { outline: none; box-shadow: none; }
+.cv-root .cv-btn:focus-visible { outline: none; box-shadow: var(--cv-focus-ring); }
+.cv-root .cv-btn--primary,
+.cv-root a.cv-btn--primary,
+.cv-root a.cv-btn--primary:hover,
+.cv-root a.cv-btn--primary:focus,
+.cv-root a.cv-btn--primary:visited { color: var(--cv-action-text); text-decoration: none; }
+.cv-root .cv-btn--secondary,
+.cv-root a.cv-btn--secondary,
+.cv-root a.cv-btn--secondary:hover,
+.cv-root a.cv-btn--secondary:focus,
+.cv-root a.cv-btn--secondary:visited { color: var(--cv-fg-1); text-decoration: none; }
+.cv-root .cv-btn--link, .cv-root a.cv-btn--link, .cv-root a.cv-btn--link:visited { color: var(--cv-fg-2); }
+.cv-root .cv-btn[disabled] { background: var(--cv-bg-subtle); color: var(--cv-fg-4); border-color: var(--cv-bg-subtle); }
+
+/* Toggle hardening. wp-admin paints its own checkbox glyph on the hidden input,
+   so blank it out. The track keeps the design system's geometry (no border,
+   which would shift the thumb off-centre); an inner highlight and a thumb shadow
+   restore the depth the takeover flattens. The checked violet fill and the thumb
+   slide come from the design system itself. */
+.cv-root .cv-toggle__input {
+	appearance: none; -webkit-appearance: none;
+	position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; margin: 0; opacity: 0;
+	border: 0 !important; background: transparent !important; box-shadow: none !important; cursor: pointer; z-index: 1;
+}
+.cv-root .cv-toggle__input::before,
+.cv-root .cv-toggle__input::after { content: none !important; display: none !important; }
+.cv-root .cv-toggle__input:disabled { cursor: not-allowed; }
+.cv-root .cv-toggle__track { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.cv-root .cv-toggle__thumb { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18); }
+.cv-root .cv-toggle__input:disabled + .cv-toggle__track { opacity: 0.72; }
+
+/* Responsive */
+@media (max-width: 880px) {
+	.canvas { padding: 24px 18px; }
+	.topbar { height: auto; min-height: 56px; padding: 10px 16px; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+	.topbar__left { flex-direction: column; align-items: flex-start; gap: 8px; }
+	.topbar-tabs { flex-wrap: wrap; }
+}

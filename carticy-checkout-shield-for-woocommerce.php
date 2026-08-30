@@ -3,7 +3,7 @@
  * Plugin Name: Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing
  * Plugin URI: https://carticy.com/checkout-shield
  * Description: Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works instantly with all checkout types.
- * Version: 1.3.1
+ * Version: 1.4.0
  * Author: Carticy
  * Author URI: https://carticy.com
  * License: GPL-2.0-or-later
@@ -11,11 +11,11 @@
  * Text Domain: carticy-checkout-shield-for-woocommerce
  * Domain Path: /languages
  * Requires at least: 6.0
- * Tested up to:      7.0.3
+ * Tested up to:      7.1
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * WC requires at least: 8.0
- * WC tested up to: 10.4.3
+ * WC tested up to: 10.9
  *
   *
  * @package Carticy\CheckoutShield
@@ -46,7 +46,7 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 	carticy_checkoutshield_fs()->set_basename( false, __FILE__ );
 } else {
 	// Plugin constants.
-	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.3.1' );
+	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.4.0' );
 	define( 'CARTICY_CHECKOUT_SHIELD_FILE', __FILE__ );
 	define( 'CARTICY_CHECKOUT_SHIELD_PATH', plugin_dir_path( __FILE__ ) );
 	define( 'CARTICY_CHECKOUT_SHIELD_URL', plugin_dir_url( __FILE__ ) );
@@ -188,13 +188,13 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 	 * @return array Modified plugin action links.
 	 */
 	function carticy_checkout_shield_plugin_action_links( array $links ): array {
-		$settings_url  = admin_url( 'admin.php?page=wc-settings&tab=advanced&section=checkout_shield' );
+		$settings_url  = admin_url( 'admin.php?page=checkout-shield&tab=settings' );
 		$settings_link = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
 
 		// Add settings link at the beginning.
 		array_unshift( $links, $settings_link );
 
-		// Add upgrade link for free users (kept in free version — uses is_paying, not is__premium_only).
+		// Add upgrade link for free users (kept in free version; uses is_paying, not is__premium_only).
 		if ( ! carticy_checkoutshield_fs()->is_paying() ) {
 			$links[] = '<a href="' . esc_url( carticy_checkoutshield_fs()->get_upgrade_url() ) . '" style="color: #00a32a; font-weight: 600;">'
 				. esc_html__( 'Upgrade', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';

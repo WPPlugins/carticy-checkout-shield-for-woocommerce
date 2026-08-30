@@ -2,16 +2,23 @@
     "name": "carticy/checkout-shield",
     "description": "Protects WooCommerce stores from card testing and fake order attacks",
     "type": "wordpress-plugin",
-    "license": "proprietary",
+    "license": "GPL-2.0-or-later",
     "authors": [
         {
             "name": "Carticy",
             "email": "dev@carticy.com"
         }
     ],
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/carticy-dev/admin-ui"
+        }
+    ],
     "require": {
         "php": ">=8.0",
-        "freemius/wordpress-sdk": "^2.0"
+        "freemius/wordpress-sdk": "^2.0",
+        "carticy/admin-ui": "dev-master"
     },
     "require-dev": {
         "squizlabs/php_codesniffer": "^3.7",

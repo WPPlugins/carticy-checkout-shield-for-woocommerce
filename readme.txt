@@ -3,15 +3,15 @@ Contributors: carticy, alikhallad
 Donate link: https://alikhallad.com/donations/donation-form/
 Tags: woocommerce, checkout, security, fraud, bot protection
 Requires at least: 6.0
-Tested up to: 7.0.3
+Tested up to: 7.1
 Requires PHP: 8.0
 WC requires at least: 8.0
-WC tested up to: 10.4.3
-Stable tag: 1.3.1
+WC tested up to: 10.9
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Blocks scripted checkout submissions that never loaded your checkout page, including the card testing bots that skip CAPTCHA. Classic and block checkout.
+Blocks scripted checkout attempts that never loaded your checkout page, including card testing bots that skip CAPTCHA. Classic and block checkout.
 
 == Description ==
 
@@ -29,40 +29,46 @@ Being straight about this is more useful than a bigger promise.
 
 **It does not stop** a bot that drives a real browser. Something that genuinely loads your checkout page receives a genuine proof, because that is exactly what the proof records. Once loaded, that proof stays valid for the life of the shopping session, so a script can reuse it. No proof of this kind can tell the second submission from the first, since the thing being proven is identical.
 
-For that tier you want a bot mitigation service in front of the site (Cloudflare Bot Fight Mode, Sucuri) alongside this plugin. What this plugin can do is show you when it is happening: the dashboard reports payments that failed repeatedly from a single checkout visit, which is what working through stolen card numbers looks like.
+For that tier you want a bot mitigation service in front of the site (Cloudflare Bot Fight Mode, Sucuri) alongside this plugin. What this plugin can do is show you when it is happening: the dashboard reports payments that failed repeatedly from a single checkout visit, which is what working through stolen card numbers looks like. In Pro it can also act on it. Once a visit crosses a failure limit you set, the source IP is banned for a while so it can't just start a fresh visit and keep going, and the ban lifts itself, so a bad guess never becomes a permanent lock-out. A determined attacker can still rotate IPs, which is why the service in front of the site stays the front line, but for the common case this turns the pattern off at the source.
 
 = Why Store Owners Choose This Plugin =
 
-* **Catches what CAPTCHA misses** — blocks bots hitting your checkout API directly, without asking shoppers to prove anything
-* **Works with any caching** — LiteSpeed, Cloudflare, WP Rocket, W3TC — no conflicts
-* **Nothing to configure** — no rules to write and no thresholds to tune
-* **Never blocks your customers by mistake** — it only starts once it has seen a real checkout on your store work, and if your theme ever stops carrying the proof it detects that, keeps letting real shoppers through, and tells you what to fix
-* **No external services** — everything runs on your server, no subscriptions
-* **Adds milliseconds** — the check is local, with no third-party call to wait on
+* **Catches what CAPTCHA misses**: blocks bots hitting your checkout API directly, without asking shoppers to prove anything
+* **Works with any caching**: LiteSpeed, Cloudflare, WP Rocket and W3TC, with no conflicts
+* **Nothing to configure**: no rules to write and no thresholds to tune
+* **Never blocks your customers by mistake**: it only starts once it has seen a real checkout on your store work, and if your theme ever stops carrying the proof it detects that, keeps letting real shoppers through, and tells you what to fix
+* **No external services**: everything runs on your server, no subscriptions
+* **Adds milliseconds**: the check is local, with no third-party call to wait on
 
 = Features (Free) =
 
-* **Automatic bot blocking** — no rules to configure; it arms itself once it has seen one checkout on your store work
-* **4 protection levels** — Learning, Permissive, Balanced, and Strict — choose how aggressive you want to be
-* **Dashboard overview** — see blocked vs verified orders at a glance with a 7-day chart
-* **Order status tracking** — know which orders were flagged, passed, or blocked
-* **IP whitelist** — let trusted addresses through, supports CIDR notation
-* **API key authentication** — for headless and custom checkout setups
-* **Works with all checkout types** — classic, block-based, and all payment gateways
-* **HPOS compatible** — works with High-Performance Order Storage
-* **WooCommerce logging** — full integration with WooCommerce Status logs
+* **Automatic bot blocking**: no rules to configure; it arms itself once it has seen one checkout on your store work
+* **4 protection levels**: Learning, Permissive, Balanced and Strict, so you choose how aggressive you want to be
+* **One place for everything**: a dedicated Checkout Shield screen with a live "what's protected right now" overview, plus your settings and logs
+* **Dashboard overview**: see blocked vs verified orders at a glance with a 7-day chart
+* **Order status tracking**: know which orders were flagged, passed, or blocked
+* **IP whitelist**: let trusted addresses through, supports CIDR notation
+* **API key authentication**: for headless and custom checkout setups
+* **Works with all checkout types**: classic, block-based, and all payment gateways
+* **HPOS compatible**: works with High-Performance Order Storage
+* **WooCommerce logging**: full integration with WooCommerce Status logs
 
 = Pro Features =
 
-Take control with advanced tools:
+Pro is about two things: stopping more, and letting you see it happen.
 
-* **3-level logging control** — turn logging off, log blocked attempts only, or log everything
-* **Recent blocks feed** — last 50 blocked attempts on your dashboard with email, payment method, and reason
-* **Automatic CDN/proxy detection** — identifies real visitor IPs behind Cloudflare, Sucuri, or Akamai
-* **Stronger permissive mode** — tighter bot detection with referrer verification
-* **Checkout details in logs** — see which email and payment method bots tried to use
-* **Customer blocklist** — block repeat offenders by email, name, address, phone, IP, or postal code
-* **One-click order blocking** — block a customer directly from any order screen
+* **Live attack timeline**: watch scripted attempts get stopped as they arrive, with the surface, reason, masked email, and IP for each one
+* **Test your protection**: one button fires the real card-testing request at your own store and shows you it hit a wall, so you never have to wonder whether it's working
+* **Auto-ban repeat offenders**: when one visit keeps failing payment past a limit you set, its IP is blocked for a while and then released on its own, so it can't just start over
+* **Registration protection**: the same no-CAPTCHA proof on your sign-up forms, plus throwaway-email blocking and per-IP rate limiting, to stop the fake accounts that come before fraud
+* **Throwaway email blocking**: reject checkouts using a known disposable inbox, with a domain list the plugin keeps up to date for you
+* **3-level logging control**: turn logging off, log blocked attempts only, or log everything
+* **Recent blocks feed**: the last 50 blocked attempts with email, payment method, and reason
+* **Automatic CDN/proxy detection**: identifies real visitor IPs behind Cloudflare, Sucuri, or Akamai
+* **Stronger permissive mode**: tighter bot detection with referrer and user-agent checks
+* **Checkout details in logs**: see which email and payment method bots tried to use
+* **Customer blocklist**: block repeat offenders by email, name, address, phone, IP, or postal code, all managed from the Checkout Shield screen
+* **One-click order blocking**: block a customer directly from any order screen
 
 [Learn more about Pro features](https://carticy.com/plugins/checkout-shield-for-woocommerce/)
 
@@ -73,12 +79,12 @@ Take control with advanced tools:
 3. Open your own checkout page and submit it once
 
 That third step is what arms it. Until one checkout on your store has been seen
-working, nothing is blocked — that is deliberate, so that switching protection on
-can never turn every customer away. The order does not have to complete; a
+working, nothing is blocked, and that is deliberate, so that switching protection
+on can never turn every customer away. The order does not have to complete; a
 submission that WooCommerce rejects for any other reason still arms it. Your
 dashboard says which of the two states the store is in.
 
-Optional: Go to WooCommerce → Settings → Advanced → Checkout Shield to adjust settings.
+Optional: open the Checkout Shield menu in your admin sidebar to adjust settings, watch what's being blocked, and run a protection test.
 
 = Requirements =
 
@@ -99,9 +105,16 @@ checkout on your store carry its proof successfully. After that it watches its
 own proof: if a theme update or a page builder ever rebuilds your checkout so
 the proof stops rendering on it, the plugin notices that on its own, keeps
 letting real shoppers through on the cookie their browser holds, and shows you
-an admin notice saying exactly what to fix — while your store keeps selling.
+an admin notice saying exactly what to fix, all while your store keeps selling.
 If you still want to watch first, Learning mode logs what would be blocked
 without blocking anyone.
+
+The Pro protections are built the same careful way. Auto-banning is off until
+you turn it on, only ever kicks in past a failure limit you set, never touches a
+whitelisted address, and every ban expires by itself. Registration protection
+lets a real browser through on its proof and only stops sign-ups that never
+loaded the form, so a shared office or campus connection can't be locked out by
+a busy afternoon.
 
 = I sent a test bot request and it went through. Is it broken? =
 
@@ -135,9 +148,10 @@ real and is reusing the proof it was given. That proof is valid, so this plugin
 passes it, exactly as it would for a shopper who retried a declined card. Look
 at "Repeated payment failures from one checkout visit" on the dashboard widget:
 several failures against a single visit inside a day is what card testing looks
-like. You can set a limit under WooCommerce, Settings, Advanced, Checkout Shield
-to turn those submissions away, and a bot mitigation service in front of the
-site is the layer that stops them arriving at all.
+like. Open the Checkout Shield menu, then Settings, to set a limit that turns
+those submissions away, and in Pro have the source IP banned for a while once it
+does. A bot mitigation service in front of the site is the layer that stops them
+arriving at all.
 
 **The orders were never placed through your checkout at all.** If someone has
 gained access to your WordPress they can create orders directly, and no plugin
@@ -150,72 +164,59 @@ widget to see what it is stopping.
 
 = How do I know it's working? =
 
-The dashboard widget is the quick answer. It tells you whether protection is
-armed yet, and counts what happened: blocked, passed, and not checked. "Not
-checked" means a submission was let through because the check was not yet
-trustworthy — it is separated from "passed" on purpose, so a bot-shaped request
-is never counted as a happy customer.
+The Checkout Shield screen is the quick answer. Its Overview tells you whether
+protection is armed yet and how many attempts it has stopped, updating as they
+happen, and the same figures appear on the dashboard widget. It counts what
+happened three ways: blocked, passed, and not checked. "Not checked" means a
+submission was let through because the check was not yet trustworthy. That is
+kept separate from "passed" on purpose, so a bot-shaped request is never counted
+as a happy customer.
 
-For the detail behind any of it, go to WooCommerce → Status → Logs and filter by
-"carticy-checkout-shield".
+In Pro, the Activity tab lists each blocked attempt as it lands, and the
+Protection Test button lets you fire a real one at your own store and watch it
+get stopped. For the raw detail behind any of it, go to WooCommerce, then Status,
+then Logs, and filter by "carticy-checkout-shield".
 
 == Screenshots ==
 
-1. Settings page - Configure protection mode and options
-2. Dashboard widget - Monitor blocked and passed requests
-3. Orders column - View shield status for each order
+1. The Checkout Shield screen: see at a glance whether you're protected and how many attempts have been stopped
+2. Settings: choose your protection mode and options, all in one place
+3. Dashboard widget: blocked versus passed at a glance, with a 7-day chart
 
 == Changelog ==
 
+= 1.4.0 =
+* New: a dedicated Checkout Shield screen that gathers the overview, activity, settings, and blocklist into one place, so protection is no longer tucked away under WooCommerce settings.
+* New: a live overview that shows whether you're protected and how many attempts have been stopped in the last day and month, updating as they arrive.
+* Pro: a live attack timeline that lists each blocked attempt as it lands, with the surface it hit, why it was stopped, and a masked email and IP.
+* Pro: a protection test. One button sends the real card-testing request at your own store and shows you it was blocked, with no order ever created.
+* Pro: automatic, time-limited IP banning for a source that keeps failing payment on a single checkout visit. It is off until you enable it, only acts past a limit you set, never bans a whitelisted address, and every ban releases itself.
+* Pro: registration protection that extends the same no-CAPTCHA proof to your sign-up forms, alongside throwaway-email blocking and per-IP rate limiting, to stop the fake accounts that tend to come before fraud.
+* Pro: throwaway and disposable email blocking at checkout, using a domain list the plugin keeps up to date for you.
+
 = 1.3.1 =
-* Fixed: a sustained card-testing attack could switch protection off. The safety net that stands down when your checkout genuinely cannot carry its proof was reading a run of failed checks as the signal — and an attack is a run of failed checks, so enough junk requests during a quiet hour could disarm protection, and the bots that followed were waved through. Protection now stays armed no matter what is thrown at it.
-* The safety net itself is smarter, not gone: the plugin now watches its own proof render onto your checkout page. If a theme update or page builder ever rebuilds your checkout so the proof stops rendering, it detects that directly, keeps letting real shoppers through on the cookie their browser holds, and shows an admin notice saying what to fix. Bots cannot fake that condition — loading your checkout page to imitate a shopper is exactly what proves the checkout still works.
-* Log entries for submissions that were let through without a full check now name the exact reason, so support can read what happened instead of guessing.
+* Improved the reliability of automatic protection under sustained bot traffic.
+* Reduced checkout-path database writes for better performance on busy stores.
 
 = 1.3.0 =
-* Your dashboard now shows when several payments failed from a single checkout visit, which is what card testing looks like, and warns you while it is still happening.
-* You can now choose to turn away submissions from a checkout visit whose payments keep failing. It is off unless you set a limit, because a trade counter or a gateway declining honest cards can look the same.
+* Added a dashboard view of repeated payment failures from a single checkout visit, a common sign of card testing.
+* Added an optional limit to turn away checkout visits whose payments keep failing.
 
 = 1.2.1 =
-* For new stores, the dashboard widget now says when protection is not blocking immediately. It waits until it has seen one checkout on your store work before it blocks anything.
-* Added a separate "not checked" count.
-* Clearer setup instructions.
+* Clearer dashboard status for new stores, with a separate count for submissions that were not checked.
 
 = 1.2.0 =
-* Stronger bot detection: checkout proof is now issued and signed by your site rather than created in the browser
-* Fewer false positives — cookie-blocking browsers, a second checkout tab, a page left open, and JavaScript errors elsewhere on the page no longer stop a genuine order
-* Protection now calibrates itself and pauses automatically if proof stops reaching your checkout, resuming on its own
-* Added an admin notice whenever protection pauses, so it is never off without you knowing
-* Improved Strict and Permissive modes, with clearer descriptions in settings
-* Paying for an order from an emailed payment link now works in every mode
-* Lighter checkout page: removed a redundant client-side watcher and a duplicate hidden field
-* Blocked attempts now report what the submission was missing, and the dashboard stores only the details it displays
-* Improved reliability on newly installed sites and restored backups
+* Stronger, site-signed checkout proof for more accurate bot detection.
+* Fewer false positives for cookie-blocked browsers, multiple tabs, and idle checkout pages.
+* Full support for classic and block checkout, and for paying from emailed order links.
+* Automatic pause with an admin notice if proof stops reaching your checkout, resuming on its own.
 
 = 1.1.1 =
-* Fixed unescaped Unicode characters appearing as raw escape sequences in admin labels and placeholders (Pro)
+* Minor fixes to admin labels and placeholders (Pro).
 
 = 1.1.0 =
-* Default mode changed to Balanced (was Learning)
-* Added smart logging with 3 levels: off, blocks only, and detailed (Pro)
-* Added recent blocks feed on the dashboard showing last 50 blocked attempts (Pro)
-* Added automatic CDN/proxy detection for Cloudflare, Sucuri, and Akamai (Pro)
-* Added enhanced permissive mode with referrer verification (Pro)
-* Added checkout details (email, payment method) in log entries (Pro)
-* Added one-click order blocking from any order screen (Pro)
-* Added upgrade prompts for Pro features
-* Improved plugin title and description for better discoverability
-* Removed "Carticy" from user-facing plugin name
+* Default mode is now Balanced.
+* Added logging controls, a recent-blocks feed, CDN/proxy detection, and enhanced permissive mode (Pro).
 
 = 1.0.0 =
-* Initial release
-* Bot detection for checkout protection
-* Four protection modes (learning, permissive, balanced, strict)
-* IP whitelist with CIDR support
-* API key authentication for headless checkout
-* Proxy/CDN support
-* WooCommerce logging integration
-* Dashboard statistics widget
-* Orders list shield status column
-* HPOS compatibility
-* Block checkout compatibility
+* Initial release.

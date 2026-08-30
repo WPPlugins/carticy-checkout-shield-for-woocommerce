@@ -107,7 +107,7 @@ final class OrdersColumn {
 
 		$order = wc_get_order( $post_id );
 		if ( ! $order ) {
-			echo '—';
+			echo '-';
 			return;
 		}
 
@@ -124,7 +124,7 @@ final class OrdersColumn {
 		$status      = $attribution['status'];
 
 		if ( empty( $status ) ) {
-			echo '<span class="ccs-column-badge ccs-column-badge--none" title="' . esc_attr__( 'No shield data', 'carticy-checkout-shield-for-woocommerce' ) . '">—</span>';
+			echo '<span class="ccs-column-badge ccs-column-badge--none" title="' . esc_attr__( 'No shield data', 'carticy-checkout-shield-for-woocommerce' ) . '">-</span>';
 			return;
 		}
 
