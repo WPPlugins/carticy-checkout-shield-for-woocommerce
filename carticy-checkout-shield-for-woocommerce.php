@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing
  * Plugin URI: https://carticy.com/checkout-shield
- * Description: Stops fake checkout orders, card testing attacks, and spam bots that bypass CAPTCHA. Works instantly with all checkout types.
- * Version: 1.4.0
+ * Description: Stops card testing, fake orders and spam bots that bypass CAPTCHA, on classic and block checkout. Pro also protects sign-ups and saved payment methods.
+ * Version: 1.5.0
  * Author: Carticy
  * Author URI: https://carticy.com
  * License: GPL-2.0-or-later
@@ -46,7 +46,7 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 	carticy_checkoutshield_fs()->set_basename( false, __FILE__ );
 } else {
 	// Plugin constants.
-	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.4.0' );
+	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.5.0' );
 	define( 'CARTICY_CHECKOUT_SHIELD_FILE', __FILE__ );
 	define( 'CARTICY_CHECKOUT_SHIELD_PATH', plugin_dir_path( __FILE__ ) );
 	define( 'CARTICY_CHECKOUT_SHIELD_URL', plugin_dir_url( __FILE__ ) );

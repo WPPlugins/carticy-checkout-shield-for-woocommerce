@@ -43,8 +43,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * both marks; a store with no traffic advances neither. Only a checkout that
  * is genuinely serving formless pages diverges.
  *
- * Only the classic surface writes the serve/render marks, because only there
- * is the render observable: the field is emitted by PHP. The block checkout's
+ * Only server-rendered forms write the serve/render marks -- classic checkout
+ * and the two sign-up forms -- because only there is the render observable:
+ * the field is emitted by PHP. The sign-up surfaces are tracked here but kept
+ * out of SURFACES, which describes checkout only. The block checkout's
  * proof is attached by a script in the browser, and a script that fails after
  * a successful enqueue leaves no server-side trace -- so no signal exists for
  * store_api that an attacker could not also produce, and pretending otherwise
@@ -150,6 +152,20 @@ final class PlantHealthService {
 	 */
 	public function note_rendered( string $surface ): void {
 		$this->mark( $surface, 'rendered_at' );
+	}
+
+	/**
+	 * Whether this plugin has ever rendered its proof onto the surface's form.
+	 *
+	 * A surface whose form has never been seen carrying the proof must not be
+	 * armed by a valid token arriving from somewhere else: until the form itself
+	 * is known to carry it, a missing proof says nothing about the submitter.
+	 *
+	 * @param string $surface Submission surface.
+	 * @return bool
+	 */
+	public function has_rendered( string $surface ): bool {
+		return $this->health( $surface )['rendered_at'] > 0;
 	}
 
 	/**

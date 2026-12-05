@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace Carticy\CheckoutShield\Admin;
 
+use Carticy\CheckoutShield\Core\Settings;
 use Carticy\CheckoutShield\Services\DeclineClusterService;
 use Carticy\CheckoutShield\Services\PlantHealthService;
 use Carticy\CheckoutShield\Services\WhitelistService;
@@ -101,17 +102,19 @@ final class SettingsPage {
 		$protection = array(
 			array(
 				'type'    => 'toggle',
-				'id'      => 'carticy_checkout_shield_enabled',
+				'id'      => Settings::ENABLED,
 				'label'   => __( 'Enable protection', 'carticy-checkout-shield-for-woocommerce' ),
-				'help'    => __( 'Turn checkout protection on or off.', 'carticy-checkout-shield-for-woocommerce' ),
-				'default' => 'yes',
+				'help'    => $pro
+					? __( 'Turns all bot protection on or off: checkout, sign-ups and saved payment methods. Your customer blocklist has its own switch below.', 'carticy-checkout-shield-for-woocommerce' )
+					: __( 'Turn checkout protection on or off.', 'carticy-checkout-shield-for-woocommerce' ),
+				'default' => Settings::default_for( Settings::ENABLED ),
 			),
 			array(
 				'type'    => 'select',
-				'id'      => 'carticy_checkout_shield_mode',
+				'id'      => Settings::MODE,
 				'label'   => __( 'Protection mode', 'carticy-checkout-shield-for-woocommerce' ),
 				'help'    => __( 'Learning monitors without blocking. Permissive blocks only requests with neither proof nor a cart. Balanced blocks anything missing valid proof (recommended). Strict also blocks a submission whose cart is known to be empty.', 'carticy-checkout-shield-for-woocommerce' ),
-				'default' => 'balanced',
+				'default' => Settings::default_for( Settings::MODE ),
 				'options' => array(
 					'learning'   => __( 'Learning, monitor only (for testing)', 'carticy-checkout-shield-for-woocommerce' ),
 					'permissive' => __( 'Permissive, block only obvious bots', 'carticy-checkout-shield-for-woocommerce' ),
@@ -174,14 +177,14 @@ final class SettingsPage {
 		if ( $pro ) {
 			$sections[] = array(
 				'title'  => __( 'Repeat-offender protection', 'carticy-checkout-shield-for-woocommerce' ),
-				'desc'   => __( 'When a checkout visit crosses the failure limit above, optionally block its IP for a while so the same source cannot simply start a fresh visit and keep going.', 'carticy-checkout-shield-for-woocommerce' ),
+				'desc'   => __( 'Optionally block a source\'s IP for a while when it keeps failing payments at checkout or keeps trying to add payment methods, so it cannot simply start over.', 'carticy-checkout-shield-for-woocommerce' ),
 				'fields' => array(
 					array(
 						'type'    => 'toggle',
-						'id'      => 'carticy_checkout_shield_velocity_ban_enabled',
+						'id'      => Settings::VELOCITY_BAN,
 						'label'   => __( 'Auto-ban repeat offenders', 'carticy-checkout-shield-for-woocommerce' ),
-						'help'    => __( 'Only takes effect once the failure limit above is set. The IP is added to your blocklist for the duration below, then released automatically. Whitelisted IPs are never banned, and because every ban expires on its own it cannot permanently lock out a genuine shopper.', 'carticy-checkout-shield-for-woocommerce' ),
-						'default' => 'no',
+						'help'    => __( 'Bans a source when a checkout visit crosses the failure limit above, or when one address keeps trying to add payment methods across accounts. The IP is added to your blocklist for the duration below, then released automatically. Whitelisted IPs are never banned, and because every ban expires on its own it cannot permanently lock out a genuine shopper.', 'carticy-checkout-shield-for-woocommerce' ),
+						'default' => Settings::default_for( Settings::VELOCITY_BAN ),
 					),
 					array(
 						'type'    => 'number',
@@ -197,29 +200,36 @@ final class SettingsPage {
 			);
 
 			$sections[] = array(
-				'title'  => __( 'Sign-up & email protection', 'carticy-checkout-shield-for-woocommerce' ),
-				'desc'   => __( 'Extend protection to account registration and reject throwaway email addresses. The disposable-domain list is maintained by the plugin, so there is nothing to configure.', 'carticy-checkout-shield-for-woocommerce' ),
+				'title'  => __( 'Accounts, saved cards & email', 'carticy-checkout-shield-for-woocommerce' ),
+				'desc'   => __( 'Card testers often skip checkout entirely: they open throwaway accounts and try stolen cards through My Account. These protect sign-ups and saved payment methods, and reject throwaway email addresses. The disposable-domain list is maintained by the plugin, so there is nothing to configure.', 'carticy-checkout-shield-for-woocommerce' ),
 				'fields' => array(
 					array(
 						'type'    => 'toggle',
-						'id'      => 'carticy_checkout_shield_registration_protection',
-						'label'   => __( 'Protect registration', 'carticy-checkout-shield-for-woocommerce' ),
-						'help'    => __( 'Blocks scripted sign-ups the same way checkout is protected: a registration that never loaded the form carries no valid proof, with no CAPTCHA for real customers. It also rejects disposable-email sign-ups and rate-limits attempts per IP. Off by default because a custom, non-standard sign-up form may not carry the proof field.', 'carticy-checkout-shield-for-woocommerce' ),
-						'default' => 'no',
+						'id'      => Settings::REGISTRATION_PROTECTION,
+						'label'   => __( 'Protect sign-ups', 'carticy-checkout-shield-for-woocommerce' ),
+						'help'    => __( 'Blocks scripted sign-ups on your My Account and WordPress registration forms the same way checkout is protected, with no CAPTCHA for real customers. It also rejects disposable-email sign-ups. It only starts blocking after it has seen a real sign-up come through your own form, so a custom sign-up form is never blocked.', 'carticy-checkout-shield-for-woocommerce' ),
+						'default' => Settings::default_for( Settings::REGISTRATION_PROTECTION ),
 					),
 					array(
 						'type'    => 'toggle',
-						'id'      => 'carticy_checkout_shield_block_disposable',
+						'id'      => Settings::PAYMENT_METHOD_PROTECTION,
+						'label'   => __( 'Protect saved payment methods', 'carticy-checkout-shield-for-woocommerce' ),
+						'help'    => __( 'Only customers with a paid order or a subscription can add a payment method from My Account, and each account and address gets a handful of tries a day. Checkout is unaffected: a new customer can still save their card when they place their first order. Works with Stripe, WooPayments, PayPal, and gateways that save cards through the standard WooCommerce form.', 'carticy-checkout-shield-for-woocommerce' ),
+						'default' => Settings::default_for( Settings::PAYMENT_METHOD_PROTECTION ),
+					),
+					array(
+						'type'    => 'toggle',
+						'id'      => Settings::BLOCK_DISPOSABLE,
 						'label'   => __( 'Block disposable emails at checkout', 'carticy-checkout-shield-for-woocommerce' ),
 						'help'    => __( 'Card testing runs lean on throwaway inboxes. This rejects them at checkout even when a valid proof is present. The domain list is maintained by the plugin.', 'carticy-checkout-shield-for-woocommerce' ),
-						'default' => 'yes',
+						'default' => Settings::default_for( Settings::BLOCK_DISPOSABLE ),
 					),
 					array(
 						'type'    => 'toggle',
-						'id'      => 'carticy_checkout_shield_block_suspicious_ua',
+						'id'      => Settings::BLOCK_SUSPICIOUS_UA,
 						'label'   => __( 'Block automation user-agents', 'carticy-checkout-shield-for-woocommerce' ),
 						'help'    => __( 'A supporting signal only: it tightens Permissive mode for requests whose user-agent is obvious automation (curl, python, headless browsers). It never blocks on the user-agent alone, because a user-agent is trivial to fake.', 'carticy-checkout-shield-for-woocommerce' ),
-						'default' => 'yes',
+						'default' => Settings::default_for( Settings::BLOCK_SUSPICIOUS_UA ),
 					),
 				),
 			);
@@ -230,10 +240,10 @@ final class SettingsPage {
 				'fields' => array(
 					array(
 						'type'    => 'toggle',
-						'id'      => 'carticy_checkout_shield_blocklist_enabled',
+						'id'      => Settings::BLOCKLIST,
 						'label'   => __( 'Enable blocklist', 'carticy-checkout-shield-for-woocommerce' ),
 						'help'    => __( 'Check every checkout against your blocklist. Manage entries on the Blocklist tab, or block a customer straight from any order screen.', 'carticy-checkout-shield-for-woocommerce' ),
-						'default' => 'yes',
+						'default' => Settings::default_for( Settings::BLOCKLIST ),
 					),
 					array( 'type' => 'blocklist_link' ),
 				),
@@ -423,7 +433,7 @@ final class SettingsPage {
 	private function render_blocklist_link(): void {
 		printf(
 			'<p><a href="%s" class="cv-btn cv-btn--secondary cv-btn--sm">%s</a></p>',
-			esc_url( admin_url( 'admin.php?page=ccs-blocklist' ) ),
+			esc_url( admin_url( 'admin.php?page=' . HubPage::BLOCKLIST_SLUG ) ),
 			esc_html__( 'Manage blocklist', 'carticy-checkout-shield-for-woocommerce' )
 		);
 	}
@@ -433,8 +443,8 @@ final class SettingsPage {
 	 */
 	private function render_upsell(): void {
 		echo '<div class="cv-card ccs-upsell">';
-		echo '<h2 class="ccs-upsell__title">' . esc_html__( 'Want more control?', 'carticy-checkout-shield-for-woocommerce' ) . '</h2>';
-		echo '<p class="ccs-upsell__body">' . esc_html__( 'Pro adds auto-banning of repeat offenders, registration protection, disposable-email blocking, a live attack timeline, and the one-click protection test.', 'carticy-checkout-shield-for-woocommerce' ) . '</p>';
+		echo '<h2 class="ccs-upsell__title">' . esc_html__( 'Protect more than checkout', 'carticy-checkout-shield-for-woocommerce' ) . '</h2>';
+		echo '<p class="ccs-upsell__body">' . esc_html__( 'The free version protects your checkout. Card testers also come in through fake sign-ups and the saved payment method form in My Account. Pro closes those doors too, bans repeat offenders automatically, blocks throwaway emails, and shows every blocked attempt as it happens.', 'carticy-checkout-shield-for-woocommerce' ) . '</p>';
 		echo '<div class="ccs-upsell__cta"><a class="cv-btn cv-btn--primary" href="' . esc_url( carticy_checkoutshield_fs()->get_upgrade_url() ) . '">' . esc_html__( 'Upgrade to Pro', 'carticy-checkout-shield-for-woocommerce' ) . '</a></div>';
 		echo '</div>';
 	}

@@ -43,9 +43,36 @@ final class EventLogService {
 	/**
 	 * Recognised surfaces.
 	 */
-	public const SURFACE_STORE_API    = 'store_api';
-	public const SURFACE_CLASSIC      = 'classic';
-	public const SURFACE_REGISTRATION = 'registration';
+	public const SURFACE_STORE_API      = 'store_api';
+	public const SURFACE_CLASSIC        = 'classic';
+	public const SURFACE_REGISTRATION   = 'registration';
+	public const SURFACE_PAYMENT_METHOD = 'payment_method';
+
+	/**
+	 * Reason recorded when a source is banned for a while. A ban follows the
+	 * attempts that caused it, so it is never counted as an attempt itself.
+	 */
+	public const REASON_IP_BAN = 'velocity_ip_ban';
+
+	/**
+	 * Saved payment method reasons. Declared here, with the rest of the event
+	 * vocabulary, because the admin screens that label them ship in every build
+	 * while the protection that records them is Pro only.
+	 */
+	public const REASON_NO_PAID_ORDER         = 'no_paid_order';
+	public const REASON_PAYMENT_ACCOUNT_LIMIT = 'payment_method_account_limit';
+	public const REASON_PAYMENT_IP_LIMIT      = 'payment_method_ip_limit';
+	public const REASON_BLOCKLISTED_IP        = 'blocklisted_ip';
+
+	/**
+	 * Option holding the number of attempts blocked since install.
+	 *
+	 * Kept apart from the timeline, which is pruned after RETENTION_DAYS, so the
+	 * figure keeps growing for the life of the install. A plain read-and-write,
+	 * so two blocks landing in the same instant can count as one; it is a figure
+	 * to show the owner, never something enforcement reads.
+	 */
+	public const LIFETIME_OPTION = 'carticy_checkout_shield_lifetime_blocked';
 
 	/**
 	 * Logging service, used for proxy-aware, masked IP resolution.
@@ -91,6 +118,41 @@ final class EventLogService {
 			),
 			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
+
+		if ( self::REASON_IP_BAN !== $reason ) {
+			update_option( self::LIFETIME_OPTION, $this->lifetime_blocked() + 1, false );
+		}
+	}
+
+	/**
+	 * Attempts blocked since the plugin was installed.
+	 *
+	 * @return int
+	 */
+	public function lifetime_blocked(): int {
+		return (int) get_option( self::LIFETIME_OPTION, 0 );
+	}
+
+	/**
+	 * Start the lifetime count on an install that predates it.
+	 *
+	 * Uses whatever is still on record: the timeline's own attempts, or a larger
+	 * figure the caller has from elsewhere. Does nothing once a count exists.
+	 *
+	 * @param int $floor Lowest acceptable starting figure.
+	 */
+	public function seed_lifetime_blocked( int $floor ): void {
+		if ( false !== get_option( self::LIFETIME_OPTION ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$table = Database::get_events_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is a safe internal constant; the reason is prepared.
+		$recorded = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE reason != %s", self::REASON_IP_BAN ) );
+
+		add_option( self::LIFETIME_OPTION, max( $recorded, $floor ), '', false );
 	}
 
 	/**
@@ -115,7 +177,7 @@ final class EventLogService {
 	/**
 	 * Query events for the timeline, with optional filters and paging.
 	 *
-	 * @param array $filters { surface?, reason?, since? (unix ts) }.
+	 * @param array $filters { surface?, reason?, exclude_reason?, since? (unix ts) }.
 	 * @param int   $page     1-based page number.
 	 * @param int   $per_page Rows per page.
 	 * @return array<int, object>
@@ -142,7 +204,7 @@ final class EventLogService {
 	/**
 	 * Count events matching the given filters (for pagination).
 	 *
-	 * @param array $filters { surface?, reason?, since? }.
+	 * @param array $filters { surface?, reason?, exclude_reason?, since? }.
 	 * @return int
 	 */
 	public function count( array $filters = array() ): int {
@@ -162,13 +224,20 @@ final class EventLogService {
 	}
 
 	/**
-	 * Count events since a given unix timestamp (used by the live panel).
+	 * Count blocked attempts since a given unix timestamp (used by the live
+	 * panel). Bans are left out, exactly as in the lifetime count, because a
+	 * ban follows the attempts already counted.
 	 *
 	 * @param int $since Unix timestamp.
 	 * @return int
 	 */
 	public function count_since( int $since ): int {
-		return $this->count( array( 'since' => $since ) );
+		return $this->count(
+			array(
+				'since'          => $since,
+				'exclude_reason' => self::REASON_IP_BAN,
+			)
+		);
 	}
 
 	/**
@@ -187,7 +256,7 @@ final class EventLogService {
 	/**
 	 * Build a WHERE clause and its bound args from a filter array.
 	 *
-	 * @param array $filters { surface?, reason?, since? }.
+	 * @param array $filters { surface?, reason?, exclude_reason?, since? }.
 	 * @return array{0:string,1:array}
 	 */
 	private function build_where( array $filters ): array {
@@ -202,6 +271,11 @@ final class EventLogService {
 		if ( ! empty( $filters['reason'] ) ) {
 			$clauses[] = 'reason = %s';
 			$args[]    = (string) $filters['reason'];
+		}
+
+		if ( ! empty( $filters['exclude_reason'] ) ) {
+			$clauses[] = 'reason != %s';
+			$args[]    = (string) $filters['exclude_reason'];
 		}
 
 		if ( ! empty( $filters['since'] ) ) {

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Carticy\CheckoutShield\Admin;
 
+use Carticy\CheckoutShield\Core\Settings;
 use Carticy\CheckoutShield\Services\PlantHealthService;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -64,7 +65,7 @@ final class PlantHealthNotice {
 			return;
 		}
 
-		if ( 'yes' !== get_option( 'carticy_checkout_shield_enabled', 'yes' ) ) {
+		if ( ! Settings::is_on( Settings::ENABLED ) ) {
 			return;
 		}
 

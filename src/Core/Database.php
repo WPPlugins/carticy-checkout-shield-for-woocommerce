@@ -52,6 +52,18 @@ final class Database {
 	}
 
 	/**
+	 * Whether the plugin's schema has ever been installed on this site.
+	 *
+	 * Every load runs maybe_upgrade(), so this is true on any site the plugin
+	 * has already run on, and false only before its first run.
+	 *
+	 * @return bool
+	 */
+	public static function is_installed(): bool {
+		return false !== get_option( self::DB_VERSION_KEY );
+	}
+
+	/**
 	 * Check if database needs upgrade and run it.
 	 */
 	public static function maybe_upgrade(): void {

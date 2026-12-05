@@ -8,6 +8,7 @@
 declare (strict_types = 1);
 namespace Carticy\CheckoutShield\Interceptors;
 
+use Carticy\CheckoutShield\Core\Settings;
 use Carticy\CheckoutShield\Services\DetectionService;
 use Carticy\CheckoutShield\Services\DisposableEmailService;
 use Carticy\CheckoutShield\Services\EventLogService;
@@ -106,7 +107,7 @@ final class ClassicCheckoutInterceptor {
      */
     public function intercept_classic_checkout() : void {
         // Check if protection is enabled.
-        if ( !$this->is_enabled() ) {
+        if ( !Settings::is_on( Settings::ENABLED ) ) {
             return;
         }
         // Check IP whitelist.
@@ -129,7 +130,7 @@ final class ClassicCheckoutInterceptor {
         // Extract checkout data for enhanced logging (Pro feature).
         $checkout_data = array();
         // Get current mode.
-        $mode = $this->get_mode();
+        $mode = Settings::mode();
         // Learning mode: log but don't block.
         if ( 'learning' === $mode ) {
             $this->logging_service->log_detection(
@@ -195,7 +196,7 @@ final class ClassicCheckoutInterceptor {
         // about whether the submission is genuine -- its proof is valid -- but
         // about what the visit holding that proof has been doing. Off unless a
         // limit is configured.
-        if ( $this->detection_service->is_over_decline_limit() ) {
+        if ( $this->detection_service->is_over_decline_limit( (string) ($detection_context['proof_id'] ?? '') ) ) {
             $this->logging_service->log_detection(
                 'classic_ajax',
                 false,
@@ -283,30 +284,6 @@ final class ClassicCheckoutInterceptor {
             default:
                 return 'no_token';
         }
-    }
-
-    /**
-     * Check if protection is enabled.
-     *
-     * @return bool
-     */
-    private function is_enabled() : bool {
-        return get_option( 'carticy_checkout_shield_enabled', 'yes' ) === 'yes';
-    }
-
-    /**
-     * Get the current operating mode.
-     *
-     * @return string
-     */
-    private function get_mode() : string {
-        $mode = get_option( 'carticy_checkout_shield_mode', 'balanced' );
-        return ( in_array( $mode, array(
-            'learning',
-            'permissive',
-            'balanced',
-            'strict'
-        ), true ) ? $mode : 'balanced' );
     }
 
 }

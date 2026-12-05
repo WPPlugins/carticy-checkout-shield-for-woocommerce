@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Carticy\CheckoutShield\Frontend;
 
+use Carticy\CheckoutShield\Core\Settings;
 use Carticy\CheckoutShield\Services\PlantHealthService;
 use Carticy\CheckoutShield\Services\TokenService;
 
@@ -90,7 +91,7 @@ final class FrontendHandler {
 	 * Issue the visitor's proof token when this request renders a checkout.
 	 */
 	public function plant_proof(): void {
-		if ( ! $this->is_enabled() || ! $this->resolve_checkout_type() ) {
+		if ( ! Settings::is_on( Settings::ENABLED ) || ! $this->resolve_checkout_type() ) {
 			return;
 		}
 
@@ -144,7 +145,7 @@ final class FrontendHandler {
 	 * that refresh is its own request and starts with the flag clear.
 	 */
 	public function render_proof_field(): void {
-		if ( ! $this->is_enabled() || $this->field_rendered ) {
+		if ( ! Settings::is_on( Settings::ENABLED ) || $this->field_rendered ) {
 			return;
 		}
 
@@ -175,7 +176,7 @@ final class FrontendHandler {
 	 */
 	public function enqueue_checkout_scripts(): void {
 		// Check if protection is enabled first (cheapest check).
-		if ( ! $this->is_enabled() ) {
+		if ( ! Settings::is_on( Settings::ENABLED ) ) {
 			return;
 		}
 
@@ -253,14 +254,6 @@ final class FrontendHandler {
 		return false;
 	}
 
-	/**
-	 * Check if protection is enabled.
-	 *
-	 * @return bool
-	 */
-	private function is_enabled(): bool {
-		return get_option( 'carticy_checkout_shield_enabled', 'yes' ) === 'yes';
-	}
 
 	/**
 	 * Get inline configuration for the script.

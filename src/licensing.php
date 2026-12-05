@@ -21,7 +21,12 @@ if ( !function_exists( 'carticy_checkoutshield_fs' ) ) {
     function carticy_checkoutshield_fs() {
         global $carticy_checkoutshield_fs;
         if ( !isset( $carticy_checkoutshield_fs ) ) {
-            // Freemius SDK is auto-loaded through Composer.
+            // Load this plugin's own copy of the SDK explicitly. Composer's "files"
+            // autoload keys start.php by package name, so on a site running another
+            // Composer-bundled Freemius plugin only the first plugin's copy would
+            // ever load. Each copy has to run for Freemius to find and activate the
+            // newest SDK across all of them.
+            require_once CARTICY_CHECKOUT_SHIELD_PATH . 'vendor/freemius/wordpress-sdk/start.php';
             $carticy_checkoutshield_fs = fs_dynamic_init( array(
                 'id'               => '23066',
                 'slug'             => 'carticy-checkout-shield-for-woocommerce',
@@ -122,11 +127,28 @@ function carticy_checkout_shield_uninstall_cleanup() {
         'carticy_checkout_shield_velocity_ban_enabled',
         'carticy_checkout_shield_velocity_ban_minutes',
         'carticy_checkout_shield_registration_protection',
+        \Carticy\CheckoutShield\Core\Settings::PAYMENT_METHOD_PROTECTION,
         'carticy_checkout_shield_block_disposable',
-        'carticy_checkout_shield_block_suspicious_ua'
+        'carticy_checkout_shield_block_suspicious_ua',
+        \Carticy\CheckoutShield\Services\EventLogService::LIFETIME_OPTION,
+        \Carticy\CheckoutShield\Core\Upgrader::INSTALLED_AT_OPTION,
+        \Carticy\CheckoutShield\Core\Upgrader::VERSION_OPTION
     );
     foreach ( $options as $option ) {
         delete_option( $option );
+    }
+    // Per-user data: the cached "has a paid order" flag and review-request state.
+    // The flag's key is typed here because its class (PaymentMethodPolicy) is
+    // Pro-only and stripped from the free build, which must still clean it up
+    // after a downgrade.
+    foreach ( array('_carticy_ccs_has_paid_order', \Carticy\CheckoutShield\Admin\ReviewPrompt::STATE_META) as $meta_key ) {
+        delete_metadata(
+            'user',
+            0,
+            $meta_key,
+            '',
+            true
+        );
     }
     // Clear the housekeeping cron.
     $prune_hook = 'carticy_checkout_shield_prune_events';

@@ -13,25 +13,31 @@ use Carticy\CheckoutShield\Admin\DeclineClusterNotice;
 use Carticy\CheckoutShield\Admin\HubPage;
 use Carticy\CheckoutShield\Admin\OrdersColumn;
 use Carticy\CheckoutShield\Admin\PlantHealthNotice;
+use Carticy\CheckoutShield\Admin\ReviewPrompt;
 use Carticy\CheckoutShield\Admin\SettingsPage;
 use Carticy\CheckoutShield\Core\Container;
-use Carticy\CheckoutShield\Core\Database;
+use Carticy\CheckoutShield\Core\Settings;
+use Carticy\CheckoutShield\Core\Upgrader;
 use Carticy\CheckoutShield\FraudPrevention\BlocklistAdminPage;
 use Carticy\CheckoutShield\FraudPrevention\BlocklistChecker;
 use Carticy\CheckoutShield\FraudPrevention\BlocklistService;
 use Carticy\CheckoutShield\FraudPrevention\OrderBlockMetabox;
+use Carticy\CheckoutShield\FraudPrevention\PaymentMethodGuard;
+use Carticy\CheckoutShield\FraudPrevention\PaymentMethodPolicy;
+use Carticy\CheckoutShield\FraudPrevention\RegistrationInterceptor;
 use Carticy\CheckoutShield\FraudPrevention\VelocityGuard;
 use Carticy\CheckoutShield\Frontend\FrontendHandler;
 use Carticy\CheckoutShield\Interceptors\ClassicCheckoutInterceptor;
-use Carticy\CheckoutShield\Interceptors\RegistrationInterceptor;
 use Carticy\CheckoutShield\Interceptors\StoreApiInterceptor;
 use Carticy\CheckoutShield\Services\DetectionService;
 use Carticy\CheckoutShield\Services\DisposableEmailService;
 use Carticy\CheckoutShield\Services\TokenService;
 use Carticy\CheckoutShield\Services\EventLogService;
+use Carticy\CheckoutShield\Services\ExpressCheckoutService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
 use Carticy\CheckoutShield\Services\PlantHealthService;
+use Carticy\CheckoutShield\Services\RateLimiter;
 use Carticy\CheckoutShield\Services\DeclineClusterService;
 use Carticy\CheckoutShield\Services\StatsService;
 use Carticy\CheckoutShield\Services\WhitelistService;
@@ -74,12 +80,12 @@ final class Init {
      * Private constructor to prevent direct instantiation.
      */
     private function __construct() {
-        // Apply any pending schema upgrade before services run, so a store that
-        // updated the plugin without reactivating still gets new tables/columns
-        // (e.g. the events table and blocklist expiry) in place before the first
-        // checkout request tries to use them. Version-gated, so this is a single
-        // option read on every load after the upgrade has run once.
-        Database::maybe_upgrade();
+        // Apply any pending upgrade before services run, so a store that updated
+        // the plugin without reactivating still gets new tables/columns and its
+        // option migrations in place before the first request tries to use them.
+        // Version-gated, so this is a single option read on every load after the
+        // upgrade has run once.
+        Upgrader::run();
         $this->container = new Container();
         $this->register_services();
         $this->init_hooks();
@@ -120,6 +126,9 @@ final class Init {
         // PlantHealthService, tracks whether proof reaches each surface at all,
         // which is what enforcement is gated on. No dependencies.
         $this->container->register( PlantHealthService::class, static fn(): PlantHealthService => new PlantHealthService() );
+        // RateLimiter, the attempt counter shared by the protections that cap
+        // how often something can be tried. No dependencies.
+        $this->container->register( RateLimiter::class, static fn(): RateLimiter => new RateLimiter() );
         // Counts checkouts that failed payment, grouped by the visit they came
         // from. Read by the dashboard and the notice, and by enforcement only
         // when a merchant has set a blocking limit of their own.
@@ -134,6 +143,9 @@ final class Init {
         $this->container->register( StatsService::class, static fn(): StatsService => new StatsService() );
         // Order attribution service (depends on StatsService).
         $this->container->register( OrderAttributionService::class, fn(): OrderAttributionService => new OrderAttributionService($this->container->get( StatsService::class )) );
+        // ExpressCheckoutService, recognises express checkout orders placed from
+        // a product or cart page by their gateway's own nonce. No dependencies.
+        $this->container->register( ExpressCheckoutService::class, static fn(): ExpressCheckoutService => new ExpressCheckoutService() );
         // Interceptors.
         $this->container->register( StoreApiInterceptor::class, fn(): StoreApiInterceptor => new StoreApiInterceptor(
             $this->container->get( DetectionService::class ),
@@ -141,7 +153,8 @@ final class Init {
             $this->container->get( WhitelistService::class ),
             $this->container->get( OrderAttributionService::class ),
             $this->container->get( EventLogService::class ),
-            $this->container->get( DisposableEmailService::class )
+            $this->container->get( DisposableEmailService::class ),
+            $this->container->get( ExpressCheckoutService::class )
         ) );
         $this->container->register( ClassicCheckoutInterceptor::class, fn(): ClassicCheckoutInterceptor => new ClassicCheckoutInterceptor(
             $this->container->get( DetectionService::class ),
@@ -173,6 +186,8 @@ final class Init {
         $this->container->register( DeclineClusterNotice::class, fn(): DeclineClusterNotice => new DeclineClusterNotice($this->container->get( DeclineClusterService::class )) );
         $this->container->register( PlantHealthNotice::class, fn(): PlantHealthNotice => new PlantHealthNotice($this->container->get( PlantHealthService::class )) );
         $this->container->register( OrdersColumn::class, fn(): OrdersColumn => new OrdersColumn($this->container->get( OrderAttributionService::class )) );
+        // Review request, shown to every tier once the plugin has proven itself.
+        $this->container->register( ReviewPrompt::class, fn(): ReviewPrompt => new ReviewPrompt($this->container->get( EventLogService::class ), $this->container->get( DeclineClusterService::class ), $this->container->get( PlantHealthService::class )) );
     }
 
     /**
@@ -205,6 +220,7 @@ final class Init {
             $this->container->get( PlantHealthNotice::class )->register();
             $this->container->get( DeclineClusterNotice::class )->register();
             $this->container->get( OrdersColumn::class )->register();
+            $this->container->get( ReviewPrompt::class )->register();
         }
     }
 
@@ -234,7 +250,7 @@ final class Init {
      * @return string One of: learning, permissive, balanced, strict
      */
     public static function get_mode() : string {
-        return get_option( 'carticy_checkout_shield_mode', 'balanced' );
+        return Settings::mode();
     }
 
     /**
@@ -243,7 +259,7 @@ final class Init {
      * @return bool
      */
     public static function is_enabled() : bool {
-        return get_option( 'carticy_checkout_shield_enabled', 'yes' ) === 'yes';
+        return Settings::is_on( Settings::ENABLED );
     }
 
 }

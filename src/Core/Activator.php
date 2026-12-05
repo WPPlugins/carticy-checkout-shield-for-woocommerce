@@ -25,6 +25,11 @@ final class Activator {
 	 * Run activation tasks.
 	 */
 	public static function activate(): void {
+		// Upgrade first: an install from an earlier version, reactivated after
+		// an update, must have its existing behaviour pinned before any new
+		// default fills the gaps below.
+		Upgrader::run();
+
 		// Set default options if they don't exist.
 		self::set_default_options();
 
@@ -56,19 +61,14 @@ final class Activator {
 	 * Set default plugin options.
 	 */
 	private static function set_default_options(): void {
-		$defaults = array(
-			'carticy_checkout_shield_enabled'              => 'yes',
-			'carticy_checkout_shield_mode'                 => 'balanced', // Block a submission carrying no valid proof.
+		// The master switch, mode and protection toggles come from Settings, the
+		// one place their defaults are declared.
+		$defaults = Settings::defaults() + array(
 			'carticy_checkout_shield_proxy_support'        => 'no',
 			'carticy_checkout_shield_whitelisted_ips'      => array(),
 			'carticy_checkout_shield_api_keys'             => array(),
-			'carticy_checkout_shield_blocklist_enabled'    => 'yes', // Fraud prevention blocklist.
 			'carticy_checkout_shield_log_level'            => 'basic', // Logging level (off/basic/detailed).
-			'carticy_checkout_shield_velocity_ban_enabled' => 'no', // Auto-ban repeat offenders (Pro, opt-in).
 			'carticy_checkout_shield_velocity_ban_minutes' => 60, // Auto-ban duration in minutes.
-			'carticy_checkout_shield_registration_protection' => 'no', // Registration protection (Pro, opt-in: can affect custom sign-up forms).
-			'carticy_checkout_shield_block_disposable'     => 'yes', // Block disposable emails at checkout (Pro, on by default: risk-free managed list).
-			'carticy_checkout_shield_block_suspicious_ua'  => 'yes', // Automation-UA hardening (Pro, on by default: supporting signal only, never blocks alone).
 			StatsService::OPTION_KEY                       => array(), // Daily stats storage.
 		);
 

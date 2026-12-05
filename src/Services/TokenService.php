@@ -160,6 +160,24 @@ final class TokenService {
 	}
 
 	/**
+	 * A token for a form whose page may be served from a full-page cache.
+	 *
+	 * Unlike plant(), this sends no cookie and does not mark the page as
+	 * uncacheable. It is for forms that treat an EXPIRED proof as "loaded"
+	 * (the sign-up forms), where a token baked into a cached page still proves
+	 * what it needs to: that the form was loaded from this site. Those forms
+	 * can appear on every page (a login/register popup in a theme header), so
+	 * planting there would switch off page caching for the whole storefront.
+	 *
+	 * @return string
+	 */
+	public function issue(): string {
+		$existing = $this->read_cookie();
+
+		return self::VERDICT_VALID === $this->verify( $existing ) ? $existing : $this->mint();
+	}
+
+	/**
 	 * The token this request holds, without planting a new one.
 	 *
 	 * @return string Empty when nothing usable is present.

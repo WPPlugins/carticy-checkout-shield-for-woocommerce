@@ -77,6 +77,10 @@
 .cv-root .ccs-test-result:not(:empty) { margin: 16px 0 4px; }
 .cv-root .cv-card > .cv-help { margin: 12px 0 0; }
 
+/* Status and type chips inside tables read as one token ("IP Address",
+   "Expires in 45 minutes"), so they never wrap onto a second line. */
+.cv-root .cv-table .cv-chip { white-space: nowrap; }
+
 /* Pro upsell, a self-contained card so it never floats bare on the canvas. */
 .cv-root .ccs-upsell { text-align: center; padding: 32px 28px; }
 .cv-root .ccs-upsell__title { font-size: 16px; font-weight: 600; color: var(--cv-fg-1); margin: 0; }

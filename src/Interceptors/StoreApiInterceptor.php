@@ -8,9 +8,11 @@
 declare (strict_types = 1);
 namespace Carticy\CheckoutShield\Interceptors;
 
+use Carticy\CheckoutShield\Core\Settings;
 use Carticy\CheckoutShield\Services\DetectionService;
 use Carticy\CheckoutShield\Services\DisposableEmailService;
 use Carticy\CheckoutShield\Services\EventLogService;
+use Carticy\CheckoutShield\Services\ExpressCheckoutService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
 use Carticy\CheckoutShield\Services\TokenService;
@@ -68,6 +70,14 @@ final class StoreApiInterceptor {
     private DisposableEmailService $disposable;
 
     /**
+     * Express checkout service: accepts a gateway's own express checkout nonce
+     * for orders placed from a product or cart page.
+     *
+     * @var ExpressCheckoutService
+     */
+    private ExpressCheckoutService $express_checkout;
+
+    /**
      * Constructor.
      *
      * @param DetectionService        $detection_service   Detection service instance.
@@ -76,6 +86,7 @@ final class StoreApiInterceptor {
      * @param OrderAttributionService $attribution_service Order attribution service instance.
      * @param EventLogService         $event_log           Event log service instance.
      * @param DisposableEmailService  $disposable          Disposable email service instance.
+     * @param ExpressCheckoutService  $express_checkout    Express checkout service instance.
      */
     public function __construct(
         DetectionService $detection_service,
@@ -83,7 +94,8 @@ final class StoreApiInterceptor {
         WhitelistService $whitelist_service,
         OrderAttributionService $attribution_service,
         EventLogService $event_log,
-        DisposableEmailService $disposable
+        DisposableEmailService $disposable,
+        ExpressCheckoutService $express_checkout
     ) {
         $this->detection_service = $detection_service;
         $this->logging_service = $logging_service;
@@ -91,6 +103,7 @@ final class StoreApiInterceptor {
         $this->attribution_service = $attribution_service;
         $this->event_log = $event_log;
         $this->disposable = $disposable;
+        $this->express_checkout = $express_checkout;
     }
 
     /**
@@ -131,7 +144,7 @@ final class StoreApiInterceptor {
             return $result;
         }
         // Check if protection is enabled.
-        if ( !$this->is_enabled() ) {
+        if ( !Settings::is_on( Settings::ENABLED ) ) {
             return $result;
         }
         // Check whitelist first (API key or IP).
@@ -148,13 +161,25 @@ final class StoreApiInterceptor {
         // Verify the proof this submission carried, and tell the plant-health
         // tracker what happened. Recording before any mode branch is what lets a
         // store calibrate while still in learning mode.
-        $validation_passed = $this->detection_service->validate_proof();
+        $proof_valid = $this->detection_service->validate_proof();
         $detection_context = $this->detection_service->get_detection_context();
-        $this->detection_service->note_outcome( 'store_api', $validation_passed );
+        $this->detection_service->note_outcome( 'store_api', $proof_valid );
+        // An express checkout order from a product or cart page carries its
+        // gateway's own nonce in place of the proof (see ExpressCheckoutService).
+        // It is accepted, and counted under a visit label of its own so the
+        // decline limit and the auto-ban still apply to it. Only the proof
+        // itself arms the surface above: arming means this plugin's proof
+        // reaches block checkout, which an express order says nothing about.
+        $express = ( $proof_valid ? null : $this->express_checkout->vouch( $request, $this->whitelist_service->get_client_ip() ) );
+        $validation_passed = $proof_valid || null !== $express;
+        if ( null !== $express ) {
+            $detection_context['express_checkout'] = $express['gateway'];
+            $detection_context['proof_id'] = $express['proof_id'];
+        }
         // Extract checkout data for enhanced logging (Pro feature).
         $checkout_data = array();
         // Get current mode.
-        $mode = $this->get_mode();
+        $mode = Settings::mode();
         // Learning mode: log but don't block.
         if ( 'learning' === $mode ) {
             $this->logging_service->log_detection(
@@ -224,7 +249,7 @@ final class StoreApiInterceptor {
         // about whether the submission is genuine -- its proof is valid -- but
         // about what the visit holding that proof has been doing. Off unless a
         // limit is configured.
-        if ( $this->detection_service->is_over_decline_limit() ) {
+        if ( $this->detection_service->is_over_decline_limit( (string) ($detection_context['proof_id'] ?? '') ) ) {
             $this->logging_service->log_detection(
                 'store_api',
                 false,
@@ -347,30 +372,6 @@ final class StoreApiInterceptor {
      */
     private function is_order_pay_route( string $route ) : bool {
         return (bool) preg_match( '#^/wc/store(/v\\d+)?/checkout/\\d+#', $route );
-    }
-
-    /**
-     * Check if protection is enabled.
-     *
-     * @return bool
-     */
-    private function is_enabled() : bool {
-        return get_option( 'carticy_checkout_shield_enabled', 'yes' ) === 'yes';
-    }
-
-    /**
-     * Get the current operating mode.
-     *
-     * @return string
-     */
-    private function get_mode() : string {
-        $mode = get_option( 'carticy_checkout_shield_mode', 'balanced' );
-        return ( in_array( $mode, array(
-            'learning',
-            'permissive',
-            'balanced',
-            'strict'
-        ), true ) ? $mode : 'balanced' );
     }
 
 }

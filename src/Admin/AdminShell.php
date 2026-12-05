@@ -55,8 +55,8 @@ final class AdminShell {
 	 * @param string $active_tab Active section key: overview|activity|test|settings|blocklist.
 	 */
 	public static function open( string $active_tab ): void {
-		$hub  = admin_url( 'admin.php?page=' . HubPage::MENU_SLUG );
-		$pro  = carticy_checkoutshield_fs()->is__premium_only() && carticy_checkoutshield_fs()->can_use_premium_code();
+		$hub = admin_url( 'admin.php?page=' . HubPage::MENU_SLUG );
+		$pro = carticy_checkoutshield_fs()->is__premium_only() && carticy_checkoutshield_fs()->can_use_premium_code();
 
 		// The primary sections live in the left tab group. The blocklist is a
 		// management area, not a section of the hub, so it sits on the right with
@@ -92,7 +92,7 @@ final class AdminShell {
 
 		if ( $pro ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL is esc_url'd, label esc_html'd, block_icon() is a static trusted inline SVG.
-			echo '<a class="help-link' . ( 'blocklist' === $active_tab ? ' is-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=ccs-blocklist' ) ) . '">' . self::block_icon() . esc_html__( 'Blocklist', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
+			echo '<a class="help-link' . ( 'blocklist' === $active_tab ? ' is-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=' . HubPage::BLOCKLIST_SLUG ) ) . '">' . self::block_icon() . esc_html__( 'Blocklist', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
 		}
 
 		// Logs live on the WooCommerce Status screen, outside this app, so open in
@@ -109,6 +109,13 @@ final class AdminShell {
 		echo '</div></header>';
 
 		echo '<div class="canvas"><div class="ccs-app">';
+
+		/**
+		 * Fires at the top of every Checkout Shield screen, where the plugin's
+		 * own notices render. wp-admin notices are hidden on these screens, so
+		 * anything meant to reach the owner here must hook this instead.
+		 */
+		do_action( 'carticy_checkout_shield_app_notices' );
 	}
 
 	/**

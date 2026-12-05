@@ -44,12 +44,16 @@
 			var d = res.data;
 			var b24 = el( 'blocked24' );
 			var bt = el( 'blockedTotal' );
+			var bl = el( 'blockedLifetime' );
 			var pill = el( 'statusPill' );
 			if ( b24 ) {
 				b24.textContent = d.blocked_24h;
 			}
 			if ( bt ) {
 				bt.textContent = d.blocked_total;
+			}
+			if ( bl ) {
+				bl.textContent = d.blocked_lifetime;
 			}
 			if ( pill ) {
 				pill.textContent = d.armed ? cfg.i18n.armed : cfg.i18n.disarmed;

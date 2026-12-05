@@ -1,0 +1,132 @@
+/**
+ * Checkout Shield review request.
+ *
+ * Self-contained: it appears on wp-admin screens where the Carticy design
+ * system is not loaded, so it carries its own values, taken from the design
+ * system's tokens (brand violet, surface, borders).
+ */
+.notice.ccs-review {
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	margin: 12px 0 16px;
+	padding: 16px 44px 16px 16px;
+	background: #fff;
+	/* WordPress's own notice box: square corners, its border colour and
+	   shadow, and a 4px accent strip, so it sits flush with core notices. */
+	border: 1px solid #c3c4c7;
+	border-left: 4px solid #7c3aed;
+	border-radius: 0;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.ccs-review [hidden] {
+	display: none !important;
+}
+
+.ccs-review__mark {
+	display: flex;
+	flex: 0 0 36px;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	color: #7c3aed;
+	background: #ede9fe;
+	border-radius: 8px;
+}
+
+.ccs-review__mark svg {
+	width: 18px;
+	height: 18px;
+	fill: currentColor;
+}
+
+.ccs-review__body {
+	flex: 1;
+	min-width: 0;
+}
+
+.notice.ccs-review .ccs-review__title {
+	margin: 0;
+	padding: 0;
+	color: #1d2327;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.notice.ccs-review .ccs-review__text {
+	margin: 4px 0 0;
+	padding: 0;
+	color: #50575e;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.notice.ccs-review .ccs-review__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin: 12px 0 0;
+	padding: 0;
+}
+
+.notice.ccs-review .button.ccs-review__primary,
+.notice.ccs-review .button.ccs-review__primary:focus {
+	background: #7c3aed;
+	border-color: #7c3aed;
+	color: #fff;
+}
+
+.notice.ccs-review .button.ccs-review__primary:hover {
+	background: #6d28d9;
+	border-color: #6d28d9;
+	color: #fff;
+}
+
+.notice.ccs-review .button.ccs-review__primary:focus {
+	box-shadow: 0 0 0 1px #fff, 0 0 0 3px #7c3aed;
+}
+
+.notice.ccs-review .ccs-review__link {
+	color: #50575e;
+	font-size: 13px;
+	text-decoration: none;
+}
+
+.notice.ccs-review .ccs-review__link:hover,
+.notice.ccs-review .ccs-review__link:focus {
+	color: #1d2327;
+	text-decoration: underline;
+}
+
+.notice.ccs-review .ccs-review__close {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	color: #787c82;
+	font-size: 20px;
+	line-height: 1;
+	text-decoration: none;
+	border-radius: 4px;
+}
+
+.notice.ccs-review .ccs-review__close:hover,
+.notice.ccs-review .ccs-review__close:focus {
+	color: #1d2327;
+	background: #f0f0f1;
+}
+
+@media (max-width: 600px) {
+	.ccs-review__mark {
+		display: none;
+	}
+}

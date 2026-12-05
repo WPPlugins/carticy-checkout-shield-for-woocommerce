@@ -77,8 +77,8 @@ final class DeclineClusterNotice {
 		);
 
 		$action = 0 === $this->declines->block_threshold()
-			? __( 'Checkout Shield is reporting this, not blocking it. If this is not your own testing, you can set a limit under WooCommerce, Settings, Advanced, Checkout Shield, and submissions from a visit past that limit will be turned away.', 'carticy-checkout-shield-for-woocommerce' )
-			: __( 'Submissions from that visit are being turned away, using the limit you set under WooCommerce, Settings, Advanced, Checkout Shield.', 'carticy-checkout-shield-for-woocommerce' );
+			? __( 'Checkout Shield is reporting this, not blocking it. If this is not your own testing, you can set a limit under Checkout Shield, Settings, and submissions from a visit past that limit will be turned away.', 'carticy-checkout-shield-for-woocommerce' )
+			: __( 'Submissions from that visit are being turned away, using the limit you set under Checkout Shield, Settings.', 'carticy-checkout-shield-for-woocommerce' );
 
 		printf(
 			'<div class="notice notice-warning"><p><strong>%s</strong></p><p>%s</p><p>%s</p></div>',

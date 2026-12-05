@@ -213,19 +213,20 @@ final class DetectionService {
 	 * proved it loaded the checkout page; this one asks what the visit that
 	 * proved it has been doing since.
 	 *
+	 * The visit is named by the caller, because not every accepted submission
+	 * carries this plugin's proof: an express checkout order is grouped under
+	 * a label of its own (see ExpressCheckoutService).
+	 *
+	 * @param string $proof_id Label of the visit this submission belongs to, as
+	 *                         carried in the detection context's proof_id.
 	 * @return bool
 	 */
-	public function is_over_decline_limit(): bool {
-		// Asked before the label is derived, so a store that has not set a limit
-		// pays one option read on its checkout requests rather than a hash of
-		// the submitted token as well.
+	public function is_over_decline_limit( string $proof_id ): bool {
 		if ( 0 === $this->declines->block_threshold() ) {
 			return false;
 		}
 
-		return $this->declines->is_over_block_threshold(
-			$this->token_service->proof_id( $this->get_submitted_token() )
-		);
+		return $this->declines->is_over_block_threshold( $proof_id );
 	}
 
 	/**

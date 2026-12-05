@@ -33,6 +33,13 @@ final class HubPage {
     public const MENU_SLUG = 'checkout-shield';
 
     /**
+     * Admin page slug of the Pro Blocklist screen. Declared here, in a class
+     * every build ships, because free code links to and recognises the screen
+     * while the screen's own class is stripped from the free build.
+     */
+    public const BLOCKLIST_SLUG = 'ccs-blocklist';
+
+    /**
      * AJAX nonce action.
      */
     private const NONCE = 'ccs_hub_nonce';
@@ -245,7 +252,7 @@ final class HubPage {
         $status_class = ( $armed ? 'cv-status--connected' : 'cv-status--stale' );
         $status_text = ( $armed ? __( 'On and watching', 'carticy-checkout-shield-for-woocommerce' ) : __( 'Warming up', 'carticy-checkout-shield-for-woocommerce' ) );
         ?>
-		<div class="cv-kpi-strip" style="grid-template-columns:repeat(3,1fr)" data-ccs-live="panel">
+		<div class="cv-kpi-strip" style="grid-template-columns:repeat(4,1fr)" data-ccs-live="panel">
 			<div class="cv-kpi-tile">
 				<span class="cv-status <?php 
         echo esc_attr( $status_class );
@@ -272,6 +279,14 @@ final class HubPage {
         esc_html_e( 'Blocked (last 30 days)', 'carticy-checkout-shield-for-woocommerce' );
         ?></span>
 			</div>
+			<div class="cv-kpi-tile">
+				<span class="cv-kpi-tile__num" data-ccs-live="blockedLifetime"><?php 
+        echo esc_html( number_format_i18n( $this->events->lifetime_blocked() ) );
+        ?></span>
+				<span class="cv-kpi-tile__label"><?php 
+        esc_html_e( 'Blocked since install', 'carticy-checkout-shield-for-woocommerce' );
+        ?></span>
+			</div>
 		</div>
 
 		<?php 
@@ -293,7 +308,7 @@ final class HubPage {
         ?>
 
 		<?php 
-        $this->render_upsell( __( 'See every blocked attack as it happens', 'carticy-checkout-shield-for-woocommerce' ), __( 'Pro adds the live attack timeline, the one-click protection self-test, and automatic blocking of repeat offenders.', 'carticy-checkout-shield-for-woocommerce' ) );
+        $this->render_upsell( __( 'Your checkout is protected. Is the rest of your store?', 'carticy-checkout-shield-for-woocommerce' ), __( 'Card testers also come in through fake sign-ups and the saved payment method form in My Account. Pro protects those too, bans repeat offenders automatically, and shows every blocked attempt as it happens.', 'carticy-checkout-shield-for-woocommerce' ) );
     }
 
     /**
@@ -370,10 +385,11 @@ final class HubPage {
      */
     private function render_activity_filters( string $surface ) : void {
         $surfaces = array(
-            ''                                    => __( 'All surfaces', 'carticy-checkout-shield-for-woocommerce' ),
-            EventLogService::SURFACE_STORE_API    => __( 'Store API', 'carticy-checkout-shield-for-woocommerce' ),
-            EventLogService::SURFACE_CLASSIC      => __( 'Classic checkout', 'carticy-checkout-shield-for-woocommerce' ),
-            EventLogService::SURFACE_REGISTRATION => __( 'Registration', 'carticy-checkout-shield-for-woocommerce' ),
+            ''                                      => __( 'All surfaces', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::SURFACE_STORE_API      => __( 'Store API', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::SURFACE_CLASSIC        => __( 'Classic checkout', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::SURFACE_REGISTRATION   => __( 'Registration', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::SURFACE_PAYMENT_METHOD => __( 'Saved payment methods', 'carticy-checkout-shield-for-woocommerce' ),
         );
         echo '<form method="get" class="cv-filter-bar">';
         echo '<input type="hidden" name="page" value="' . esc_attr( self::MENU_SLUG ) . '">';
@@ -401,7 +417,7 @@ final class HubPage {
         if ( empty( $rows ) ) {
             echo '<div class="cv-card"><div class="cv-empty cv-empty--compact">';
             echo '<h3 class="cv-empty__title">' . esc_html__( 'Nothing blocked yet', 'carticy-checkout-shield-for-woocommerce' ) . '</h3>';
-            echo '<p class="cv-empty__desc">' . esc_html__( 'When a bot hits your checkout, it shows up here with why it was stopped.', 'carticy-checkout-shield-for-woocommerce' ) . '</p>';
+            echo '<p class="cv-empty__desc">' . esc_html__( 'When a bot is stopped anywhere on your store, it shows up here with why.', 'carticy-checkout-shield-for-woocommerce' ) . '</p>';
             echo '</div></div>';
             return;
         }
@@ -416,7 +432,7 @@ final class HubPage {
         foreach ( $rows as $row ) {
             $ts = strtotime( $row->created_at . ' UTC' );
             $reason = (string) $row->reason;
-            $is_ban = 'velocity_ip_ban' === $reason;
+            $is_ban = EventLogService::REASON_IP_BAN === $reason;
             $reason_c = ( $is_ban ? 'cv-chip--neg' : 'cv-chip--warn' );
             echo '<tr>';
             printf( '<td title="%s">%s</td>', esc_attr( date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $ts ) ), esc_html( sprintf( 
@@ -531,7 +547,7 @@ final class HubPage {
      * @return bool True if the current user may see Pro content.
      */
     private function require_pro() : bool {
-        $this->render_upsell( __( 'This is a Pro feature', 'carticy-checkout-shield-for-woocommerce' ), __( 'Upgrade to unlock the attack timeline and the protection self-test.', 'carticy-checkout-shield-for-woocommerce' ) );
+        $this->render_upsell( __( 'This is a Pro feature', 'carticy-checkout-shield-for-woocommerce' ), __( 'Upgrade to see every blocked attempt as it happens and to test your protection with one click.', 'carticy-checkout-shield-for-woocommerce' ) );
         return false;
     }
 
@@ -548,9 +564,10 @@ final class HubPage {
         }
         $totals = $this->stats->get_totals( 30 );
         wp_send_json_success( array(
-            'armed'         => $this->plant_health->has_armed_surface(),
-            'blocked_24h'   => number_format_i18n( $this->events->count_since( time() - DAY_IN_SECONDS ) ),
-            'blocked_total' => number_format_i18n( (int) ($totals['blocked'] ?? 0) ),
+            'armed'            => $this->plant_health->has_armed_surface(),
+            'blocked_24h'      => number_format_i18n( $this->events->count_since( time() - DAY_IN_SECONDS ) ),
+            'blocked_total'    => number_format_i18n( (int) ($totals['blocked'] ?? 0) ),
+            'blocked_lifetime' => number_format_i18n( $this->events->lifetime_blocked() ),
         ) );
     }
 
@@ -610,7 +627,7 @@ final class HubPage {
         }
         // Not blocked. Explain the most likely cause in plain terms.
         $armed = $this->plant_health->has_armed_surface();
-        $message = ( !$armed ? esc_html__( "Nothing was stopped yet because protection is still warming up. It turns on once a checkout loads on your store, from a test order or a real customer. Do that once, then run this again.", 'carticy-checkout-shield-for-woocommerce' ) : esc_html__( "That request got through. Check that protection is on and not set to Learning mode, then run this again.", 'carticy-checkout-shield-for-woocommerce' ) );
+        $message = ( !$armed ? esc_html__( 'Nothing was stopped yet because protection is still warming up. It turns on once a checkout loads on your store, from a test order or a real customer. Do that once, then run this again.', 'carticy-checkout-shield-for-woocommerce' ) : esc_html__( 'That request got through. Check that protection is on and not set to Learning mode, then run this again.', 'carticy-checkout-shield-for-woocommerce' ) );
         wp_send_json_error( array(
             'blocked' => false,
             'message' => $message,
@@ -631,6 +648,8 @@ final class HubPage {
                 return __( 'Classic', 'carticy-checkout-shield-for-woocommerce' );
             case EventLogService::SURFACE_REGISTRATION:
                 return __( 'Registration', 'carticy-checkout-shield-for-woocommerce' );
+            case EventLogService::SURFACE_PAYMENT_METHOD:
+                return __( 'Saved payment method', 'carticy-checkout-shield-for-woocommerce' );
             default:
                 return ucfirst( $surface );
         }
@@ -644,18 +663,21 @@ final class HubPage {
      */
     private function reason_label( string $reason ) : string {
         $map = array(
-            'no_token'                => __( 'No proof', 'carticy-checkout-shield-for-woocommerce' ),
-            'expired_token'           => __( 'Expired proof', 'carticy-checkout-shield-for-woocommerce' ),
-            'forged_token'            => __( 'Forged proof', 'carticy-checkout-shield-for-woocommerce' ),
-            'no_session(strict)'      => __( 'No session (strict)', 'carticy-checkout-shield-for-woocommerce' ),
-            'decline_limit'           => __( 'Repeated declines', 'carticy-checkout-shield-for-woocommerce' ),
-            'velocity_ip_ban'         => __( 'Auto-banned IP', 'carticy-checkout-shield-for-woocommerce' ),
-            'blocklist'               => __( 'Blocklisted', 'carticy-checkout-shield-for-woocommerce' ),
-            'disposable_email'        => __( 'Disposable email', 'carticy-checkout-shield-for-woocommerce' ),
-            'suspicious_client'       => __( 'Suspicious client', 'carticy-checkout-shield-for-woocommerce' ),
-            'registration_no_proof'   => __( 'No proof (registration)', 'carticy-checkout-shield-for-woocommerce' ),
-            'registration_disposable' => __( 'Disposable email (registration)', 'carticy-checkout-shield-for-woocommerce' ),
-            'registration_rate'       => __( 'Rate limited (registration)', 'carticy-checkout-shield-for-woocommerce' ),
+            'no_token'                                    => __( 'No proof', 'carticy-checkout-shield-for-woocommerce' ),
+            'expired_token'                               => __( 'Expired proof', 'carticy-checkout-shield-for-woocommerce' ),
+            'forged_token'                                => __( 'Forged proof', 'carticy-checkout-shield-for-woocommerce' ),
+            'no_session(strict)'                          => __( 'No session (strict)', 'carticy-checkout-shield-for-woocommerce' ),
+            'decline_limit'                               => __( 'Repeated declines', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::REASON_IP_BAN                => __( 'Auto-banned IP', 'carticy-checkout-shield-for-woocommerce' ),
+            'blocklist'                                   => __( 'Blocklisted', 'carticy-checkout-shield-for-woocommerce' ),
+            'disposable_email'                            => __( 'Disposable email', 'carticy-checkout-shield-for-woocommerce' ),
+            'suspicious_client'                           => __( 'Suspicious client', 'carticy-checkout-shield-for-woocommerce' ),
+            'registration_no_proof'                       => __( 'No proof (registration)', 'carticy-checkout-shield-for-woocommerce' ),
+            'registration_rate'                           => __( 'Rate limited (registration)', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::REASON_NO_PAID_ORDER         => __( 'No paid order yet', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::REASON_PAYMENT_ACCOUNT_LIMIT => __( 'Too many tries (account)', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::REASON_PAYMENT_IP_LIMIT      => __( 'Too many tries (IP)', 'carticy-checkout-shield-for-woocommerce' ),
+            EventLogService::REASON_BLOCKLISTED_IP        => __( 'Blocklisted IP', 'carticy-checkout-shield-for-woocommerce' ),
         );
         return $map[$reason] ?? $reason;
     }
