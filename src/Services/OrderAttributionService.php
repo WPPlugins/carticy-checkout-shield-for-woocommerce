@@ -52,9 +52,9 @@ final class OrderAttributionService {
 	private StatsService $stats_service;
 
 	/**
-	 * Current request data to be stored.
+	 * Current request data to be stored, empty until a detection sets it.
 	 *
-	 * @var array
+	 * @var array{}|array{origin: string, status: string, signals: array<string, mixed>}
 	 */
 	private array $pending_attribution = array();
 
@@ -81,9 +81,9 @@ final class OrderAttributionService {
 	/**
 	 * Set attribution data to be saved with the next order.
 	 *
-	 * @param string $origin  The checkout origin (store_api, classic_ajax).
-	 * @param string $status  The detection status (passed, blocked, bypassed, learning).
-	 * @param array  $signals The detection signals and their results.
+	 * @param string               $origin  The checkout origin (store_api, classic_ajax).
+	 * @param string               $status  The detection status (passed, blocked, bypassed, learning).
+	 * @param array<string, mixed> $signals The detection signals and their results.
 	 */
 	public function set_attribution( string $origin, string $status, array $signals = array() ): void {
 		$this->pending_attribution = array(
@@ -99,9 +99,9 @@ final class OrderAttributionService {
 	/**
 	 * Save attribution data to classic checkout order.
 	 *
-	 * @param int      $order_id    The order ID.
-	 * @param array    $posted_data Posted form data.
-	 * @param WC_Order $order       The order object.
+	 * @param int                  $order_id    The order ID.
+	 * @param array<string, mixed> $posted_data Posted form data.
+	 * @param WC_Order             $order       The order object.
 	 */
 	public function save_attribution( int $order_id, array $posted_data, WC_Order $order ): void {
 		// Only save if we have pending attribution and it's for classic checkout.
@@ -110,7 +110,7 @@ final class OrderAttributionService {
 		}
 
 		// Skip if this is a Store API order (will be handled by save_attribution_store_api).
-		if ( isset( $this->pending_attribution['origin'] ) && 'store_api' === $this->pending_attribution['origin'] ) {
+		if ( 'store_api' === $this->pending_attribution['origin'] ) {
 			return;
 		}
 
@@ -140,7 +140,7 @@ final class OrderAttributionService {
 			return;
 		}
 
-		$signals = $this->pending_attribution['signals'] ?? array();
+		$signals = $this->pending_attribution['signals'];
 
 		// Move the proof label out of the signals blob into a key of its own, so
 		// orders sharing one proof can be counted with a single grouped query.
@@ -149,8 +149,8 @@ final class OrderAttributionService {
 		$proof_id = (string) ( $signals['proof_id'] ?? '' );
 		unset( $signals['proof_id'] );
 
-		$order->update_meta_data( self::META_ORIGIN, $this->pending_attribution['origin'] ?? '' );
-		$order->update_meta_data( self::META_STATUS, $this->pending_attribution['status'] ?? '' );
+		$order->update_meta_data( self::META_ORIGIN, $this->pending_attribution['origin'] );
+		$order->update_meta_data( self::META_STATUS, $this->pending_attribution['status'] );
 		$order->update_meta_data( self::META_SIGNALS, $signals );
 		if ( '' !== $proof_id ) {
 			$order->update_meta_data( self::META_PROOF_ID, $proof_id );
@@ -165,7 +165,7 @@ final class OrderAttributionService {
 	 * Get attribution data from an order.
 	 *
 	 * @param WC_Order|int $order The order object or ID.
-	 * @return array{origin: string, status: string, signals: array}
+	 * @return array{origin: string, status: string, signals: array<string, mixed>}
 	 */
 	public function get_attribution( $order ): array {
 		if ( is_int( $order ) ) {

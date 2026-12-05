@@ -37,6 +37,7 @@ use Carticy\CheckoutShield\Services\ExpressCheckoutService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
 use Carticy\CheckoutShield\Services\PlantHealthService;
+use Carticy\CheckoutShield\Services\ProtectionTestProbe;
 use Carticy\CheckoutShield\Services\RateLimiter;
 use Carticy\CheckoutShield\Services\DeclineClusterService;
 use Carticy\CheckoutShield\Services\StatsService;
@@ -126,6 +127,9 @@ final class Init {
         // PlantHealthService, tracks whether proof reaches each surface at all,
         // which is what enforcement is gated on. No dependencies.
         $this->container->register( PlantHealthService::class, static fn(): PlantHealthService => new PlantHealthService() );
+        // ProtectionTestProbe, lets the one-click protection test learn whether
+        // its request reached the Store API gate. No dependencies.
+        $this->container->register( ProtectionTestProbe::class, static fn(): ProtectionTestProbe => new ProtectionTestProbe() );
         // RateLimiter, the attempt counter shared by the protections that cap
         // how often something can be tried. No dependencies.
         $this->container->register( RateLimiter::class, static fn(): RateLimiter => new RateLimiter() );
@@ -133,12 +137,7 @@ final class Init {
         // from. Read by the dashboard and the notice, and by enforcement only
         // when a merchant has set a blocking limit of their own.
         $this->container->register( DeclineClusterService::class, static fn(): DeclineClusterService => new DeclineClusterService() );
-        $this->container->register( DetectionService::class, fn(): DetectionService => new DetectionService(
-            $this->container->get( LoggingService::class ),
-            $this->container->get( TokenService::class ),
-            $this->container->get( PlantHealthService::class ),
-            $this->container->get( DeclineClusterService::class )
-        ) );
+        $this->container->register( DetectionService::class, fn(): DetectionService => new DetectionService($this->container->get( TokenService::class ), $this->container->get( PlantHealthService::class ), $this->container->get( DeclineClusterService::class )) );
         // Stats service (for daily detection stats tracking).
         $this->container->register( StatsService::class, static fn(): StatsService => new StatsService() );
         // Order attribution service (depends on StatsService).
@@ -154,7 +153,8 @@ final class Init {
             $this->container->get( OrderAttributionService::class ),
             $this->container->get( EventLogService::class ),
             $this->container->get( DisposableEmailService::class ),
-            $this->container->get( ExpressCheckoutService::class )
+            $this->container->get( ExpressCheckoutService::class ),
+            $this->container->get( ProtectionTestProbe::class )
         ) );
         $this->container->register( ClassicCheckoutInterceptor::class, fn(): ClassicCheckoutInterceptor => new ClassicCheckoutInterceptor(
             $this->container->get( DetectionService::class ),
@@ -181,7 +181,8 @@ final class Init {
             $this->container->get( EventLogService::class ),
             $this->container->get( PlantHealthService::class ),
             $this->container->get( DeclineClusterService::class ),
-            $this->container->get( SettingsPage::class )
+            $this->container->get( SettingsPage::class ),
+            $this->container->get( ProtectionTestProbe::class )
         ) );
         $this->container->register( DeclineClusterNotice::class, fn(): DeclineClusterNotice => new DeclineClusterNotice($this->container->get( DeclineClusterService::class )) );
         $this->container->register( PlantHealthNotice::class, fn(): PlantHealthNotice => new PlantHealthNotice($this->container->get( PlantHealthService::class )) );
@@ -236,7 +237,7 @@ final class Init {
     /**
      * Get a service from the container.
      *
-     * @template T
+     * @template T of object
      * @param class-string<T> $service_class The service class name.
      * @return T
      */

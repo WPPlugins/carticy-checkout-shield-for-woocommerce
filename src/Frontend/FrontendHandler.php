@@ -186,7 +186,9 @@ final class FrontendHandler {
 			return;
 		}
 
-		// For blocks checkout, we need wp-api-fetch to register our middleware.
+		// The block checkout's requests go through wp.apiFetch, whose middleware
+		// must be registered before the block makes them; the script also wraps
+		// fetch and XMLHttpRequest, which covers every other page on its own.
 		$deps = ( 'blocks' === $checkout_type ) ? array( 'wp-api-fetch' ) : array();
 
 		// Enqueue the checkout shield script.
@@ -212,7 +214,7 @@ final class FrontendHandler {
 	/**
 	 * Checkout type for this request, resolved once.
 	 *
-	 * @return string|false 'classic', 'blocks', or false.
+	 * @return string|false 'classic', 'blocks', 'cart', or false.
 	 */
 	private function resolve_checkout_type() {
 		if ( null === $this->checkout_type ) {
@@ -225,10 +227,11 @@ final class FrontendHandler {
 	/**
 	 * Get the checkout type for the current page.
 	 *
-	 * Returns 'classic', 'blocks', or false if not a checkout page.
-	 * Optimized to avoid expensive has_block() calls on non-singular pages.
+	 * Returns 'classic', 'blocks', 'cart', or false when this page cannot
+	 * submit a checkout. Optimized to avoid expensive has_block() calls on
+	 * non-singular pages.
 	 *
-	 * @return string|false 'classic', 'blocks', or false.
+	 * @return string|false 'classic', 'blocks', 'cart', or false.
 	 */
 	private function get_checkout_type() {
 		// Check for WooCommerce checkout page (fast - uses page ID comparison).
@@ -243,6 +246,15 @@ final class FrontendHandler {
 		// Also check for checkout pay page (fast - uses page ID comparison).
 		if ( function_exists( 'is_checkout_pay_page' ) && is_checkout_pay_page() ) {
 			return 'classic';
+		}
+
+		// The cart page submits checkouts too: express payment buttons on it,
+		// the Cart block's own among them, post the order straight to the Store
+		// API without ever opening the checkout page. Serving the proof here
+		// costs no caching, because WooCommerce already keeps the cart page out
+		// of every page cache.
+		if ( function_exists( 'is_cart' ) && is_cart() ) {
+			return 'cart';
 		}
 
 		// Only check for checkout block on singular pages (posts/pages).

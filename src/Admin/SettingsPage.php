@@ -455,7 +455,7 @@ final class SettingsPage {
 	private function render_api_keys(): void {
 		$api_keys = $this->whitelist_service->get_api_keys();
 		echo '<div class="cv-field" id="ccs-api-keys">';
-		echo '<div class="cv-card cv-card--flush"><table class="cv-table"><thead><tr>';
+		echo '<div class="cv-card cv-card--flush"><div class="cv-table-wrap"><table class="cv-table"><thead><tr>';
 		echo '<th>' . esc_html__( 'Name', 'carticy-checkout-shield-for-woocommerce' ) . '</th>';
 		echo '<th>' . esc_html__( 'Created', 'carticy-checkout-shield-for-woocommerce' ) . '</th>';
 		echo '<th></th></tr></thead><tbody data-ccs-keys>';
@@ -466,7 +466,7 @@ final class SettingsPage {
 				$this->api_key_row( $key['hash'], ! empty( $key['name'] ) ? $key['name'] : __( 'Unnamed', 'carticy-checkout-shield-for-woocommerce' ), date_i18n( get_option( 'date_format' ), $key['created'] ) );
 			}
 		}
-		echo '</tbody></table></div>';
+		echo '</tbody></table></div></div>';
 
 		echo '<div class="cv-form-inline-row" style="margin-top:10px;gap:8px;display:flex;align-items:center;">';
 		echo '<input type="text" class="cv-input" data-ccs-key-name placeholder="' . esc_attr__( 'Key name (optional)', 'carticy-checkout-shield-for-woocommerce' ) . '" style="max-width:220px;">';

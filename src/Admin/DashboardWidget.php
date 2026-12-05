@@ -17,6 +17,9 @@ if ( !defined( 'ABSPATH' ) ) {
 }
 /**
  * Displays shield statistics on the WordPress dashboard.
+ *
+ * @phpstan-import-type DayStats from StatsService
+ * @phpstan-import-type Totals from StatsService
  */
 final class DashboardWidget {
     /**
@@ -233,8 +236,8 @@ final class DashboardWidget {
     /**
      * Render the 7-day bar chart.
      *
-     * @param array $daily_stats Daily stats array.
-     * @param int   $scale       Maximum value for scaling.
+     * @param array<string, DayStats> $daily_stats Daily stats by date.
+     * @param int                     $scale       Maximum value for scaling (at least 1).
      */
     private function render_chart( array $daily_stats, int $scale ) : void {
         ?>
@@ -261,11 +264,11 @@ final class DashboardWidget {
         foreach ( $daily_stats as $date => $day_stats ) {
             ?>
 					<?php 
-            $blocked_pct = ( $scale > 0 ? $day_stats['blocked'] / $scale * 100 : 0 );
-            $passed_pct = ( $scale > 0 ? $day_stats['passed'] / $scale * 100 : 0 );
-            $excused_pct = ( $scale > 0 ? ($day_stats['excused'] ?? 0) / $scale * 100 : 0 );
-            $learn_pct = ( $scale > 0 ? $day_stats['learning'] / $scale * 100 : 0 );
-            $bypass_pct = ( $scale > 0 ? $day_stats['bypassed'] / $scale * 100 : 0 );
+            $blocked_pct = self::bar_share( $day_stats['blocked'], $scale );
+            $passed_pct = self::bar_share( $day_stats['passed'], $scale );
+            $excused_pct = self::bar_share( $day_stats['excused'], $scale );
+            $learn_pct = self::bar_share( $day_stats['learning'], $scale );
+            $bypass_pct = self::bar_share( $day_stats['bypassed'], $scale );
             $day_label = gmdate( 'D', strtotime( $date ) );
             // Build tooltip text.
             $tooltip_parts = array();
@@ -293,7 +296,7 @@ final class DashboardWidget {
                     $day_stats['passed']
                  );
             }
-            if ( ($day_stats['excused'] ?? 0) > 0 ) {
+            if ( $day_stats['excused'] > 0 ) {
                 $tooltip_parts[] = sprintf( 
                     /* translators: %d: number of submissions let through without a usable check */
                     _n(
@@ -366,9 +369,19 @@ final class DashboardWidget {
     }
 
     /**
+     * A count's share of the chart height, as the number a CSS percentage takes.
+     *
+     * @param int $count Count for one status on one day.
+     * @param int $scale Largest daily total on the chart.
+     */
+    private static function bar_share( int $count, int $scale ) : string {
+        return sprintf( '%.2F', ( $scale > 0 ? $count / $scale * 100 : 0 ) );
+    }
+
+    /**
      * Render the stats summary.
      *
-     * @param array $totals Aggregated totals.
+     * @param Totals $totals Aggregated totals.
      */
     private function render_stats( array $totals ) : void {
         ?>
@@ -391,7 +404,7 @@ final class DashboardWidget {
 			</div>
 			<div class="ccs-widget-stat ccs-widget-stat--excused">
 				<span class="ccs-widget-stat-value"><?php 
-        echo esc_html( number_format_i18n( $totals['excused'] ?? 0 ) );
+        echo esc_html( number_format_i18n( $totals['excused'] ) );
         ?></span>
 				<span class="ccs-widget-stat-label"><?php 
         esc_html_e( 'Not checked', 'carticy-checkout-shield-for-woocommerce' );

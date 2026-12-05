@@ -50,7 +50,8 @@ final class AdminShell {
 	}
 
 	/**
-	 * Open the app frame: cv-root, topbar (brand + tabs + logs), canvas.
+	 * Open the app frame: cv-root, the shared app header (brand, section links,
+	 * blocklist and logs links, plan badge), canvas.
 	 *
 	 * @param string $active_tab Active section key: overview|activity|test|settings|blocklist.
 	 */
@@ -72,35 +73,39 @@ final class AdminShell {
 		echo '<div class="wrap"><hr class="wp-header-end" style="margin:0;border:0;"></div>';
 		echo '<div class="cv-root cv-root--app">';
 
-		echo '<header class="topbar"><div class="topbar__left">';
+		// The same header markup the design system's AppHeader renders: the brand
+		// is the screen's h1 and the sections are links marked aria-current.
+		echo '<header class="cv-app-header"><div class="cv-app-header__brand">';
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shield_icon() is a static, trusted inline SVG constant.
-		echo '<div class="topbar__brand"><span class="brandmark">' . self::shield_icon() . '</span><span class="topbar__name">' . esc_html__( 'Checkout Shield', 'carticy-checkout-shield-for-woocommerce' ) . '</span></div>';
-		echo '<nav class="topbar-tabs" role="tablist">';
+		echo '<span class="cv-app-header__mark" aria-hidden="true">' . self::shield_icon() . '</span>';
+		echo '<h1 class="cv-app-header__title">' . esc_html__( 'Checkout Shield', 'carticy-checkout-shield-for-woocommerce' ) . '</h1></div>';
+		printf( '<nav class="cv-app-nav" aria-label="%s">', esc_attr__( 'Checkout Shield sections', 'carticy-checkout-shield-for-woocommerce' ) );
 		foreach ( $tabs as $key => $tab ) {
 			printf(
-				'<a href="%s" class="topbar-tabs__btn%s" role="tab">%s</a>',
+				'<a class="cv-app-nav__link" href="%s"%s>%s</a>',
 				esc_url( $tab[1] ),
-				$active_tab === $key ? ' is-active' : '',
+				$active_tab === $key ? ' aria-current="page"' : '',
 				esc_html( $tab[0] )
 			);
 		}
-		echo '</nav></div>';
+		echo '</nav>';
 
-		// The action links (Blocklist, Logs) group together; the plan badge sits
+		// The utility links (Blocklist, Logs) group together; the plan badge sits
 		// last so it reads as a corner status, not a control between the links.
-		echo '<div class="topbar__right">';
+		echo '<div class="cv-app-header__utilities"><div class="cv-header-utilities">';
 
 		if ( $pro ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL is esc_url'd, label esc_html'd, block_icon() is a static trusted inline SVG.
-			echo '<a class="help-link' . ( 'blocklist' === $active_tab ? ' is-active' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=' . HubPage::BLOCKLIST_SLUG ) ) . '">' . self::block_icon() . esc_html__( 'Blocklist', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
+			echo '<a class="cv-utility-link" href="' . esc_url( admin_url( 'admin.php?page=' . HubPage::BLOCKLIST_SLUG ) ) . '"' . ( 'blocklist' === $active_tab ? ' aria-current="page"' : '' ) . '>' . self::block_icon() . esc_html__( 'Blocklist', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
 		}
 
 		// Logs live on the WooCommerce Status screen, outside this app, so open in
 		// a new tab and keep the hub in place.
 		$logs_url = esc_url( admin_url( 'admin.php?page=wc-status&tab=logs&source=carticy-checkout-shield' ) );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL is esc_url'd, label esc_html'd, logs_icon() is a static trusted inline SVG.
-		echo '<a class="help-link" href="' . $logs_url . '" target="_blank" rel="noopener noreferrer">' . self::logs_icon() . esc_html__( 'Logs', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
+		echo '<a class="cv-utility-link" href="' . $logs_url . '" target="_blank" rel="noopener noreferrer">' . self::logs_icon() . esc_html__( 'Logs', 'carticy-checkout-shield-for-woocommerce' ) . '</a>';
 
+		echo '</div>';
 		printf(
 			'<span class="chip-plan%s">%s</span>',
 			$pro ? ' chip-plan--pro' : '',

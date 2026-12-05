@@ -2,13 +2,16 @@
  * Carticy Checkout Shield - Client-side protection script.
  *
  * Carries the proof token this site issued into checkout requests the server
- * cannot render a field into. That is one case: the Block Checkout, which
- * submits to the Store API and so needs the token as a request header.
+ * cannot render a field into: anything submitted to the Store API checkout
+ * route, which needs the token as a request header. That is the Block
+ * Checkout, and also express payment buttons on the cart page and gateways
+ * that pay an order from the order-pay page through the Store API, each of
+ * which sends its request its own way.
  *
  * The token is minted and signed on the server. This script never creates one:
  * a value invented by the page proves nothing to the server that verifies it,
  * and the classic checkout form carries the proof server-rendered, so nothing
- * here is load-bearing for a shopper whose JavaScript fails.
+ * here is load-bearing for a classic shopper whose JavaScript fails.
  *
  * @package Carticy\CheckoutShield
  */
@@ -21,6 +24,13 @@
 		fieldName: 'ccs_proof',
 		headerName: 'X-CCS-Proof'
 	};
+
+	/**
+	 * The Store API checkout route, with or without a version segment, and
+	 * with or without an order id (paying an existing order). Matches the
+	 * routes the server-side interceptor checks.
+	 */
+	var CHECKOUT_ROUTE = /\/wc\/store(\/v\d+)?\/checkout(\/|$)/;
 
 	/**
 	 * Read the proof token this site issued for the current visitor.
@@ -47,6 +57,29 @@
 		}
 
 		return '';
+	}
+
+	/**
+	 * Whether a request URL is this store's own Store API checkout route.
+	 *
+	 * Same origin only, so the token is never sent to another site. Reads the
+	 * route from the path on pretty permalinks and from rest_route on plain
+	 * ones. Anything that cannot be parsed is left alone.
+	 *
+	 * @param {*} url Request URL, absolute or relative.
+	 * @return {boolean}
+	 */
+	function isCheckoutRequest(url) {
+		try {
+			var parsed = new window.URL(String(url), window.location.href);
+			if (parsed.origin !== window.location.origin) {
+				return false;
+			}
+			var route = parsed.searchParams.get('rest_route') || parsed.pathname;
+			return CHECKOUT_ROUTE.test(route);
+		} catch (e) {
+			return false;
+		}
 	}
 
 	/**
@@ -87,11 +120,13 @@
 	}
 
 	/**
-	 * Send the token as a request header on Store API calls.
+	 * Send the token as a request header on Store API calls made through
+	 * wp.apiFetch.
 	 *
-	 * This is the whole client-side contribution on the Block Checkout, and it
-	 * is load-bearing there: with the header withheld the same submission is
-	 * rejected as unproven.
+	 * Load-bearing on the Block Checkout: with the header withheld the same
+	 * submission is rejected as unproven. The fetch wrapper below covers the
+	 * same requests again when apiFetch uses its default handler; this stays
+	 * for a site that has given apiFetch a handler of its own.
 	 *
 	 * @param {string} token The token value.
 	 */
@@ -102,8 +137,8 @@
 		}
 
 		wp.apiFetch.use(function(options, next) {
-			// Only add header for Store API requests.
-			if (options.path && options.path.indexOf('/wc/store') !== -1) {
+			var target = options.path || options.url || '';
+			if (target.indexOf('/wc/store') !== -1) {
 				options.headers = options.headers || {};
 				options.headers[config.headerName] = token;
 			}
@@ -112,22 +147,118 @@
 	}
 
 	/**
-	 * Initialize the checkout shield.
+	 * Send the token on Store API checkout requests made with fetch().
+	 *
+	 * Express buttons and gateway scripts submit however they like; this is
+	 * what makes the proof reach the server whichever way they chose. Every
+	 * other request passes through untouched, and a failure here never stops
+	 * the request from being sent.
+	 *
+	 * @param {string} token The token value.
+	 */
+	function wrapFetch(token) {
+		if (typeof window.fetch !== 'function' || typeof window.Headers !== 'function') {
+			return;
+		}
+
+		var nativeFetch = window.fetch;
+
+		window.fetch = function(input, init) {
+			try {
+				var isRequest = typeof window.Request === 'function' && input instanceof window.Request;
+				var url = isRequest ? input.url : input;
+
+				if (isCheckoutRequest(url)) {
+					var options = {};
+					for (var key in init) {
+						if (Object.prototype.hasOwnProperty.call(init, key)) {
+							options[key] = init[key];
+						}
+					}
+
+					// Headers given in init replace a Request's own, so start
+					// from whichever set fetch would actually send.
+					var headers = new window.Headers(options.headers || (isRequest ? input.headers : undefined));
+					headers.set(config.headerName, token);
+					options.headers = headers;
+
+					return nativeFetch.call(window, input, options);
+				}
+			} catch (e) {
+				// Fall through to the untouched request.
+			}
+
+			return nativeFetch.apply(window, arguments);
+		};
+	}
+
+	/**
+	 * Send the token on Store API checkout requests made with XMLHttpRequest,
+	 * which is what jQuery.ajax uses.
+	 *
+	 * Never sets the header twice: a repeated header reaches the server as two
+	 * values joined by a comma, which is not a token this site issued.
+	 *
+	 * @param {string} token The token value.
+	 */
+	function wrapXhr(token) {
+		if (typeof window.XMLHttpRequest !== 'function') {
+			return;
+		}
+
+		var proto = window.XMLHttpRequest.prototype;
+		var nativeOpen = proto.open;
+		var nativeSend = proto.send;
+		var nativeSetHeader = proto.setRequestHeader;
+		var headerName = config.headerName.toLowerCase();
+
+		proto.open = function(method, url) {
+			this.ccsCheckoutRequest = isCheckoutRequest(url);
+			this.ccsProofSet = false;
+			return nativeOpen.apply(this, arguments);
+		};
+
+		proto.setRequestHeader = function(name) {
+			if (String(name).toLowerCase() === headerName) {
+				this.ccsProofSet = true;
+			}
+			return nativeSetHeader.apply(this, arguments);
+		};
+
+		proto.send = function() {
+			if (this.ccsCheckoutRequest && !this.ccsProofSet) {
+				try {
+					nativeSetHeader.call(this, config.headerName, token);
+					this.ccsProofSet = true;
+				} catch (e) {
+					// Send the request regardless.
+				}
+			}
+			return nativeSend.apply(this, arguments);
+		};
+	}
+
+	var token = getToken();
+	if (!token) {
+		// Nothing to mirror. The server-rendered field still carries the
+		// proof on classic checkout, so this is not a failure.
+		return;
+	}
+
+	// Installed as soon as this script runs rather than on DOM ready, so the
+	// wrappers are in place before any other script can make a request.
+	wrapFetch(token);
+	wrapXhr(token);
+	setupApiFetchMiddleware(token);
+
+	if ('classic' !== config.checkoutType) {
+		return;
+	}
+
+	/**
+	 * Fill the classic form's fallback field once the form exists.
 	 */
 	function init() {
-		var token = getToken();
-		if (!token) {
-			// Nothing to mirror. The server-rendered field still carries the
-			// proof on classic checkout, so this is not a failure.
-			return;
-		}
-
-		setupApiFetchMiddleware(token);
-
-		if ('blocks' === config.checkoutType) {
-			return;
-		}
-
 		injectHiddenField(token);
 
 		// WooCommerce refreshes the classic review-order fragment over AJAX.

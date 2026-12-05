@@ -62,8 +62,8 @@ final class OrdersColumn {
 	/**
 	 * Add shield status column to orders list.
 	 *
-	 * @param array $columns Existing columns.
-	 * @return array Modified columns.
+	 * @param array<string, string> $columns Existing columns.
+	 * @return array<string, string> Modified columns.
 	 */
 	public function add_column( array $columns ): array {
 		$new_columns = array();

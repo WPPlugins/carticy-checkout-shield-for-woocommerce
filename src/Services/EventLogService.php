@@ -93,9 +93,9 @@ final class EventLogService {
 	/**
 	 * Record an enforcement event.
 	 *
-	 * @param string $surface One of the SURFACE_* constants.
-	 * @param string $reason  Short reason code (e.g. no_token, velocity_ip_ban).
-	 * @param array  $data    Optional { email, payment_method, proof_group, ip }.
+	 * @param string                                                                            $surface One of the SURFACE_* constants.
+	 * @param string                                                                            $reason  Short reason code (e.g. no_token, velocity_ip_ban).
+	 * @param array{email?: string, payment_method?: string, proof_group?: string, ip?: string} $data    Optional details of the attempt.
 	 */
 	public function record( string $surface, string $reason, array $data = array() ): void {
 		global $wpdb;
@@ -177,9 +177,9 @@ final class EventLogService {
 	/**
 	 * Query events for the timeline, with optional filters and paging.
 	 *
-	 * @param array $filters { surface?, reason?, exclude_reason?, since? (unix ts) }.
-	 * @param int   $page     1-based page number.
-	 * @param int   $per_page Rows per page.
+	 * @param array{surface?: string, reason?: string, exclude_reason?: string, since?: int} $filters  Filters; since is a unix timestamp.
+	 * @param int                                                                            $page     1-based page number.
+	 * @param int                                                                            $per_page Rows per page.
 	 * @return array<int, object>
 	 */
 	public function query( array $filters = array(), int $page = 1, int $per_page = 25 ): array {
@@ -204,7 +204,7 @@ final class EventLogService {
 	/**
 	 * Count events matching the given filters (for pagination).
 	 *
-	 * @param array $filters { surface?, reason?, exclude_reason?, since? }.
+	 * @param array{surface?: string, reason?: string, exclude_reason?: string, since?: int} $filters Filters; since is a unix timestamp.
 	 * @return int
 	 */
 	public function count( array $filters = array() ): int {
@@ -256,8 +256,8 @@ final class EventLogService {
 	/**
 	 * Build a WHERE clause and its bound args from a filter array.
 	 *
-	 * @param array $filters { surface?, reason?, exclude_reason?, since? }.
-	 * @return array{0:string,1:array}
+	 * @param array{surface?: string, reason?: string, exclude_reason?: string, since?: int} $filters Filters; since is a unix timestamp.
+	 * @return array{0: string, 1: list<string>}
 	 */
 	private function build_where( array $filters ): array {
 		$clauses = array();

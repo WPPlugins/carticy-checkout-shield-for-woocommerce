@@ -103,6 +103,6 @@ final class Upgrader {
 		// Start the lifetime count from what is still on record: the 30-day
 		// timeline, or the 30-day checkout stats where those are larger.
 		$stats = ( new StatsService() )->get_totals( 30 );
-		( new EventLogService( new LoggingService() ) )->seed_lifetime_blocked( (int) ( $stats['blocked'] ?? 0 ) );
+		( new EventLogService( new LoggingService() ) )->seed_lifetime_blocked( $stats['blocked'] );
 	}
 }

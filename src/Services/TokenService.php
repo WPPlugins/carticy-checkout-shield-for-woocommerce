@@ -416,7 +416,7 @@ final class TokenService {
 	/**
 	 * Read the secret option into its guaranteed shape.
 	 *
-	 * @return array{key:string,since:int}
+	 * @return array{key: string, since: int, predated: bool}
 	 */
 	private function read_secret(): array {
 		$stored = get_option( self::SECRET_OPTION, array() );

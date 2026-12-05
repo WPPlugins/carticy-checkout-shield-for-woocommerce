@@ -44,13 +44,6 @@ final class DetectionService {
 	public const SESSION_UNKNOWN   = 'unknown';
 
 	/**
-	 * Logging service.
-	 *
-	 * @var LoggingService
-	 */
-	private LoggingService $logging_service;
-
-	/**
 	 * Token service that owns minting and verification.
 	 *
 	 * @var TokenService
@@ -74,21 +67,18 @@ final class DetectionService {
 	/**
 	 * Constructor.
 	 *
-	 * @param LoggingService        $logging_service Logging service instance.
-	 * @param TokenService          $token_service   Token service instance.
-	 * @param PlantHealthService    $plant_health    Plant health service instance.
-	 * @param DeclineClusterService $declines        Decline cluster service instance.
+	 * @param TokenService          $token_service Token service instance.
+	 * @param PlantHealthService    $plant_health  Plant health service instance.
+	 * @param DeclineClusterService $declines      Decline cluster service instance.
 	 */
 	public function __construct(
-		LoggingService $logging_service,
 		TokenService $token_service,
 		PlantHealthService $plant_health,
 		DeclineClusterService $declines
 	) {
-		$this->logging_service = $logging_service;
-		$this->token_service   = $token_service;
-		$this->plant_health    = $plant_health;
-		$this->declines        = $declines;
+		$this->token_service = $token_service;
+		$this->plant_health  = $plant_health;
+		$this->declines      = $declines;
 	}
 
 	/**
@@ -180,11 +170,23 @@ final class DetectionService {
 	 * the secret reject shoppers holding a checkout page that was perfectly
 	 * valid when it was rendered.
 	 *
-	 * @param string $surface Submission surface.
+	 * Paying an existing order only counts the surface's own calibration. A
+	 * classic store's Store API is otherwise covered by its classic checkout
+	 * (PlantHealthService::is_enforceable()), but some gateways pay the
+	 * order-pay page through the Store API by a request this plugin cannot
+	 * reach, and that payer must not be the one who finds out.
+	 *
+	 * @param string $surface               Submission surface.
+	 * @param bool   $paying_existing_order Whether the submission pays an order
+	 *                                      that already exists.
 	 * @return string Excuse reason for the log, or '' when the failure is actionable.
 	 */
-	public function failure_excuse( string $surface ): string {
-		if ( ! $this->plant_health->is_enforceable( $surface ) ) {
+	public function failure_excuse( string $surface, bool $paying_existing_order = false ): string {
+		$enforceable = $paying_existing_order
+			? $this->plant_health->is_calibrated( $surface )
+			: $this->plant_health->is_enforceable( $surface );
+
+		if ( ! $enforceable ) {
 			return 'uncalibrated_surface';
 		}
 
@@ -256,7 +258,7 @@ final class DetectionService {
 	 * receives it as its own argument, and a second copy under another name is
 	 * a second thing to keep in step.
 	 *
-	 * @return array
+	 * @return array{verdict: string, has_cookie: bool, has_submitted: bool, session: string, user_agent: string, referrer: bool, proof_id: string}
 	 */
 	public function get_detection_context(): array {
 		return array(

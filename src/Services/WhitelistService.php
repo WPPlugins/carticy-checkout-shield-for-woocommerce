@@ -328,7 +328,7 @@ final class WhitelistService {
 	/**
 	 * Get all whitelisted IPs.
 	 *
-	 * @return array
+	 * @return string[]
 	 */
 	public function get_whitelisted_ips(): array {
 		$ips = get_option( self::OPTION_IPS, array() );
@@ -338,7 +338,7 @@ final class WhitelistService {
 	/**
 	 * Get all API keys (without the actual key, just metadata).
 	 *
-	 * @return array
+	 * @return list<array{hash: string, name: string, created: int}>
 	 */
 	public function get_api_keys(): array {
 		$keys = get_option( self::OPTION_API_KEYS, array() );

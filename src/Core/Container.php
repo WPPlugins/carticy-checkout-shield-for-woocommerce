@@ -45,7 +45,7 @@ final class Container {
 	/**
 	 * Get a service instance.
 	 *
-	 * @template T
+	 * @template T of object
 	 * @param class-string<T> $class_name The service class name.
 	 * @return T
 	 * @throws \InvalidArgumentException If service is not registered.

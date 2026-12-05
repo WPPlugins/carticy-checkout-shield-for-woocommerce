@@ -55,10 +55,10 @@ final class LoggingService {
 	/**
 	 * Log a detection event, respecting the configured log level.
 	 *
-	 * @param string $origin           Checkout origin (store_api, classic_ajax).
-	 * @param bool   $validation_passed Whether the request passed validation.
-	 * @param array  $context          Detection context signals.
-	 * @param array  $checkout_data    Optional checkout-specific data (email, payment_method).
+	 * @param string                                         $origin            Checkout origin (store_api, classic_ajax).
+	 * @param bool                                           $validation_passed Whether the request passed validation.
+	 * @param array<string, mixed>                           $context           Detection context signals.
+	 * @param array{email?: string, payment_method?: string} $checkout_data     Optional checkout-specific data.
 	 */
 	public function log_detection( string $origin, bool $validation_passed, array $context = array(), array $checkout_data = array() ): void {
 		$level  = $this->get_log_level();
@@ -92,9 +92,9 @@ final class LoggingService {
 	/**
 	 * Log a one-line summary for a blocked request (basic level).
 	 *
-	 * @param string $origin        Checkout origin.
-	 * @param array  $context       Detection context.
-	 * @param array  $checkout_data Checkout data.
+	 * @param string                                         $origin        Checkout origin.
+	 * @param array<string, mixed>                           $context       Detection context.
+	 * @param array{email?: string, payment_method?: string} $checkout_data Checkout data.
 	 */
 	private function log_basic_block( string $origin, array $context, array $checkout_data ): void {
 		$logger = $this->get_logger();
@@ -126,10 +126,10 @@ final class LoggingService {
 	/**
 	 * Log a detailed entry with full context (detailed level).
 	 *
-	 * @param string $origin        Checkout origin.
-	 * @param string $status        Detection status.
-	 * @param array  $context       Detection context.
-	 * @param array  $checkout_data Checkout data.
+	 * @param string                                         $origin        Checkout origin.
+	 * @param string                                         $status        Detection status.
+	 * @param array<string, mixed>                           $context       Detection context.
+	 * @param array{email?: string, payment_method?: string} $checkout_data Checkout data.
 	 */
 	private function log_detailed( string $origin, string $status, array $context, array $checkout_data ): void {
 		$logger = $this->get_logger();
@@ -174,8 +174,8 @@ final class LoggingService {
 	 * displays would be personal data retained for no purpose. The full detection
 	 * context reaches WooCommerce's own log through log_detailed().
 	 *
-	 * @param array $context       Detection context.
-	 * @param array $checkout_data Checkout data.
+	 * @param array<string, mixed>                           $context       Detection context.
+	 * @param array{email?: string, payment_method?: string} $checkout_data Checkout data.
 	 */
 	private function record_recent_block( array $context, array $checkout_data ): void {
 		$blocks = get_transient( self::RECENT_BLOCKS_KEY );
@@ -201,7 +201,7 @@ final class LoggingService {
 	 * Get recent blocked requests for dashboard display.
 	 *
 	 * @param int $limit Max entries to return.
-	 * @return array
+	 * @return list<array{time: int, email: string, payment_method: string, reason: string}>
 	 */
 	public function get_recent_blocks( int $limit = 10 ): array {
 		$blocks = get_transient( self::RECENT_BLOCKS_KEY );
@@ -221,7 +221,7 @@ final class LoggingService {
 	 * been stopped for something the shopper's browser did rather than for
 	 * what the submission actually lacked.
 	 *
-	 * @param array $context Detection context.
+	 * @param array<string, mixed> $context Detection context.
 	 * @return string Block reason code.
 	 */
 	private function get_block_reason( array $context ): string {
@@ -244,8 +244,8 @@ final class LoggingService {
 	/**
 	 * Log an info message.
 	 *
-	 * @param string $message The message to log.
-	 * @param array  $context Additional context.
+	 * @param string               $message The message to log.
+	 * @param array<string, mixed> $context Additional context.
 	 */
 	public function info( string $message, array $context = array() ): void {
 		if ( 'off' === $this->get_log_level() ) {
@@ -260,8 +260,8 @@ final class LoggingService {
 	/**
 	 * Log a warning message.
 	 *
-	 * @param string $message The message to log.
-	 * @param array  $context Additional context.
+	 * @param string               $message The message to log.
+	 * @param array<string, mixed> $context Additional context.
 	 */
 	public function warning( string $message, array $context = array() ): void {
 		if ( 'off' === $this->get_log_level() ) {
@@ -276,8 +276,8 @@ final class LoggingService {
 	/**
 	 * Log an error message. Always writes regardless of log level.
 	 *
-	 * @param string $message The message to log.
-	 * @param array  $context Additional context.
+	 * @param string               $message The message to log.
+	 * @param array<string, mixed> $context Additional context.
 	 */
 	public function error( string $message, array $context = array() ): void {
 		$logger = $this->get_logger();

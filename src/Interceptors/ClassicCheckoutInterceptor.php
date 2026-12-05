@@ -196,7 +196,7 @@ final class ClassicCheckoutInterceptor {
         // about whether the submission is genuine -- its proof is valid -- but
         // about what the visit holding that proof has been doing. Off unless a
         // limit is configured.
-        if ( $this->detection_service->is_over_decline_limit( (string) ($detection_context['proof_id'] ?? '') ) ) {
+        if ( $this->detection_service->is_over_decline_limit( $detection_context['proof_id'] ) ) {
             $this->logging_service->log_detection(
                 'classic_ajax',
                 false,
@@ -214,7 +214,7 @@ final class ClassicCheckoutInterceptor {
             do_action(
                 'carticy_checkout_shield_velocity_breach',
                 $client_ip,
-                $detection_context['proof_id'] ?? '',
+                $detection_context['proof_id'],
                 EventLogService::SURFACE_CLASSIC
             );
             $this->block_checkout( 'decline_limit', $detection_context, $checkout_data );
@@ -250,9 +250,9 @@ final class ClassicCheckoutInterceptor {
     /**
      * Block the checkout with an error message.
      *
-     * @param string $reason        Reason code for the attack timeline.
-     * @param array  $context       Detection context.
-     * @param array  $checkout_data Optional { email, payment_method }.
+     * @param string                                         $reason        Reason code for the attack timeline.
+     * @param array<string, mixed>                           $context       Detection context.
+     * @param array{email?: string, payment_method?: string} $checkout_data Optional checkout data.
      * @throws Exception Always throws to halt checkout immediately.
      */
     private function block_checkout( string $reason, array $context = array(), array $checkout_data = array() ) : void {
@@ -272,7 +272,7 @@ final class ClassicCheckoutInterceptor {
     /**
      * Map a proof verdict to a timeline reason code.
      *
-     * @param array $context Detection context.
+     * @param array<string, mixed> $context Detection context.
      * @return string
      */
     private function proof_reason( array $context ) : string {

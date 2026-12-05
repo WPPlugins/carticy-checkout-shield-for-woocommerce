@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Carticy\CheckoutShield\Services;
 
+use Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -51,7 +53,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * a successful enqueue leaves no server-side trace -- so no signal exists for
  * store_api that an attacker could not also produce, and pretending otherwise
  * is how the old breaker got disarmed. store_api keeps the calibration gate
- * and the signing grace window only.
+ * and the signing grace window only, and on a store whose cart and checkout
+ * are both classic it is covered by the classic surface's calibration (see
+ * is_enforceable()).
  *
  * Writes are last-writer-wins per surface and deliberately unlocked: every
  * mark is refreshed continuously by live traffic, so a lost write is repaired
@@ -94,6 +98,34 @@ final class PlantHealthService {
 	 * @var string[]
 	 */
 	public const SURFACES = array( 'classic_ajax', 'store_api' );
+
+	/**
+	 * Answers whether the store's cart or checkout page is a block.
+	 *
+	 * Injected so tests can state the store's setup; production uses
+	 * detect_cart_or_checkout_block().
+	 *
+	 * @var callable(): bool
+	 */
+	private $uses_blocks;
+
+	/**
+	 * The uses_blocks answer for this request, or null before it is asked.
+	 *
+	 * @var bool|null
+	 */
+	private ?bool $uses_blocks_answer = null;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param callable|null $uses_blocks Returns whether the store's cart or checkout
+	 *                                   page is a block. Defaults to asking
+	 *                                   WooCommerce.
+	 */
+	public function __construct( ?callable $uses_blocks = null ) {
+		$this->uses_blocks = $uses_blocks ?? array( self::class, 'detect_cart_or_checkout_block' );
+	}
 
 	/**
 	 * Record whether a submission carried valid proof on the surface it arrived on.
@@ -176,11 +208,102 @@ final class PlantHealthService {
 	 * a real shopper on a broken plant is decided per submission in
 	 * DetectionService, using is_plant_broken() below.
 	 *
+	 * The one exception is the Store API on a store whose cart and checkout
+	 * are both classic. Its shoppers never place a new order through that API
+	 * from those pages, so it would never calibrate on its own traffic, and the
+	 * gap would stay open to exactly the scriptless bots that post straight to
+	 * /wc/store/v1/checkout. See store_api_covered_by_classic(). A caller that
+	 * must not lean on that exception asks is_calibrated() instead.
+	 *
 	 * @param string $surface Submission surface.
 	 * @return bool
 	 */
 	public function is_enforceable( string $surface ): bool {
+		return $this->is_calibrated( $surface )
+			|| ( 'store_api' === $surface && $this->store_api_covered_by_classic() );
+	}
+
+	/**
+	 * Whether proof has verified on this surface's own traffic.
+	 *
+	 * @param string $surface Submission surface.
+	 * @return bool
+	 */
+	public function is_calibrated( string $surface ): bool {
 		return $this->health( $surface )['verified_at'] > 0;
+	}
+
+	/**
+	 * Whether the Store API is enforced because the store sells through a
+	 * classic cart and checkout that have already calibrated.
+	 *
+	 * Calibration exists so that a route whose proof never reaches the server
+	 * does not turn away every buyer. Every page that can submit a new order
+	 * to the Store API from this store's own front end now mirrors the proof
+	 * into that request (FrontendHandler, checkout-shield.js), except a product
+	 * page, which is never served the proof because that would make it
+	 * uncacheable. The gateways whose own express buttons place an order from
+	 * a product page, Stripe and WooPayments, are accepted on their own nonce
+	 * (ExpressCheckoutService). Both pages must still be classic, so a store
+	 * with a Cart or Checkout block keeps the stricter rule its block traffic
+	 * has always had: enforcement only after that traffic has verified.
+	 *
+	 * Paying an existing order is never covered here, because a gateway may pay
+	 * the order-pay page by a request this plugin cannot reach; see
+	 * DetectionService::failure_excuse().
+	 *
+	 * Requires the classic surface to have verified first, so a fresh install
+	 * enforces nothing anywhere until a real checkout has proved the plugin
+	 * works on this store. Derived on every read rather than latched: a store
+	 * that moves to the Cart or Checkout block falls back to calibrating the
+	 * Store API on its own traffic. Filterable, so a store whose front end
+	 * places orders through the Store API by some other route (a headless
+	 * storefront, an app) can opt out without switching protection off:
+	 *
+	 *     add_filter( 'carticy_checkout_shield_classic_store_api_coverage', '__return_false' );
+	 *
+	 * @return bool
+	 */
+	private function store_api_covered_by_classic(): bool {
+		if ( ! $this->is_calibrated( 'classic_ajax' ) ) {
+			return false;
+		}
+
+		if ( null === $this->uses_blocks_answer ) {
+			$this->uses_blocks_answer = (bool) call_user_func( $this->uses_blocks );
+		}
+
+		if ( $this->uses_blocks_answer ) {
+			return false;
+		}
+
+		return (bool) apply_filters( 'carticy_checkout_shield_classic_store_api_coverage', true );
+	}
+
+	/**
+	 * Whether the store's cart or checkout is a block, asked of WooCommerce.
+	 *
+	 * When WooCommerce cannot answer, the answer is "yes": that leaves the
+	 * Store API to calibrate on its own traffic, as it always has, rather than
+	 * enforcing on a guess.
+	 *
+	 * @return bool
+	 */
+	public static function detect_cart_or_checkout_block(): bool {
+		if ( class_exists( CartCheckoutUtils::class ) ) {
+			return CartCheckoutUtils::is_checkout_block_default() || CartCheckoutUtils::is_cart_block_default();
+		}
+
+		if ( ! function_exists( 'wc_get_page_id' ) || ! function_exists( 'has_block' ) ) {
+			return true;
+		}
+
+		$checkout_id = wc_get_page_id( 'checkout' );
+		$cart_id     = wc_get_page_id( 'cart' );
+
+		return $checkout_id <= 0
+			|| has_block( 'woocommerce/checkout', $checkout_id )
+			|| ( $cart_id > 0 && has_block( 'woocommerce/cart', $cart_id ) );
 	}
 
 	/**

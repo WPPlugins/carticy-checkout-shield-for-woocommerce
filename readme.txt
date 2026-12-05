@@ -7,7 +7,7 @@ Tested up to: 7.1
 Requires PHP: 8.0
 WC requires at least: 8.0
 WC tested up to: 10.9
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,12 @@ Updates never change a protection you were already running with. Sign-up protect
 5. Settings: choose your protection mode and options, all in one place.
 
 == Changelog ==
+
+= 1.5.1 =
+* Improved: Stores that use the classic cart and checkout are now also protected against bots that send orders straight to WooCommerce's Store API, the route block checkout uses, without loading your checkout page. It switches on by itself once your checkout has taken its first order. Paying for an existing order, and Apple Pay and Google Pay from Stripe and WooPayments buttons, work as before.
+* Improved: Express payment buttons on the cart page, and payment methods that submit the order their own way, such as from the pay-for-order page, now send Checkout Shield's proof with the order, so it is recognised as coming from a real shopper.
+* Pro: The protection test now tells you exactly why a request was not blocked: protection switched off, Learning mode, a firewall or redirect answering before WooCommerce, or a checkout that is still warming up.
+* Improved: Refreshed admin screens, with a simpler header, page numbers on the activity timeline, and an overview that fits on phones.
 
 = 1.5.0 =
 * Fix: Apple Pay and Google Pay orders placed from product and cart pages with Stripe or WooPayments are no longer turned away on stores that use block checkout.

@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Handles daily statistics tracking for checkout shield detection events.
  *
  * Stores stats by date with automatic 30-day retention.
+ *
+ * @phpstan-type DayStats array{blocked: int, passed: int, excused: int, learning: int, bypassed: int}
+ * @phpstan-type Totals array{blocked: int, passed: int, excused: int, learning: int, bypassed: int, total: int}
  */
 final class StatsService {
 
@@ -44,14 +47,14 @@ final class StatsService {
 	/**
 	 * Cached stats array.
 	 *
-	 * @var array|null
+	 * @var array<string, DayStats>|null
 	 */
 	private ?array $stats_cache = null;
 
 	/**
 	 * Record a detection event for today.
 	 *
-	 * @param string $status The detection status (blocked, passed, learning, bypassed).
+	 * @param string $status The detection status (blocked, passed, excused, learning, bypassed).
 	 */
 	public function record_event( string $status ): void {
 		if ( ! in_array( $status, self::VALID_STATUSES, true ) ) {
@@ -63,7 +66,7 @@ final class StatsService {
 
 		// Initialize today's entry if it doesn't exist.
 		if ( ! isset( $stats[ $today ] ) ) {
-			$stats[ $today ] = $this->get_empty_day();
+			$stats[ $today ] = $this->day_from( array() );
 		}
 
 		// Increment the counter.
@@ -81,7 +84,7 @@ final class StatsService {
 	 * Returns an array with dates as keys, ordered from oldest to newest.
 	 *
 	 * @param int $days Number of days to retrieve (default 7).
-	 * @return array<string, array{blocked: int, passed: int, learning: int, bypassed: int}>
+	 * @return array<string, DayStats>
 	 */
 	public function get_daily_stats( int $days = 7 ): array {
 		$stats  = $this->load_stats();
@@ -90,7 +93,7 @@ final class StatsService {
 		// Generate dates from oldest to newest.
 		for ( $i = $days - 1; $i >= 0; $i-- ) {
 			$date            = gmdate( 'Y-m-d', strtotime( "-{$i} days" ) );
-			$result[ $date ] = $stats[ $date ] ?? $this->get_empty_day();
+			$result[ $date ] = $stats[ $date ] ?? $this->day_from( array() );
 		}
 
 		return $result;
@@ -100,7 +103,7 @@ final class StatsService {
 	 * Get aggregated totals for the specified number of days.
 	 *
 	 * @param int $days Number of days to aggregate (default 30).
-	 * @return array{blocked: int, passed: int, learning: int, bypassed: int, total: int}
+	 * @return Totals
 	 */
 	public function get_totals( int $days = 30 ): array {
 		$daily_stats = $this->get_daily_stats( $days );
@@ -114,7 +117,7 @@ final class StatsService {
 
 		foreach ( $daily_stats as $day_stats ) {
 			foreach ( self::VALID_STATUSES as $status ) {
-				$totals[ $status ] += $day_stats[ $status ] ?? 0;
+				$totals[ $status ] += $day_stats[ $status ];
 			}
 		}
 
@@ -155,34 +158,42 @@ final class StatsService {
 	}
 
 	/**
-	 * Get an empty day stats array.
+	 * One day's counters from a stored entry, every status present.
 	 *
-	 * @return array{blocked: int, passed: int, learning: int, bypassed: int}
+	 * Days recorded before a status existed lack its key (the excused count came
+	 * later), so a missing counter reads as zero instead of being an undefined
+	 * offset when the day is counted or incremented.
+	 *
+	 * @param array<mixed> $stored Stored counters for the day.
+	 * @return DayStats
 	 */
-	private function get_empty_day(): array {
+	private function day_from( array $stored ): array {
 		return array(
-			'blocked'  => 0,
-			'passed'   => 0,
-			'excused'  => 0,
-			'learning' => 0,
-			'bypassed' => 0,
+			'blocked'  => (int) ( $stored['blocked'] ?? 0 ),
+			'passed'   => (int) ( $stored['passed'] ?? 0 ),
+			'excused'  => (int) ( $stored['excused'] ?? 0 ),
+			'learning' => (int) ( $stored['learning'] ?? 0 ),
+			'bypassed' => (int) ( $stored['bypassed'] ?? 0 ),
 		);
 	}
 
 	/**
 	 * Load stats from the database.
 	 *
-	 * @return array<string, array{blocked: int, passed: int, learning: int, bypassed: int}>
+	 * @return array<string, DayStats>
 	 */
 	private function load_stats(): array {
 		if ( null !== $this->stats_cache ) {
 			return $this->stats_cache;
 		}
 
-		$stats = get_option( self::OPTION_KEY, array() );
+		$stored = get_option( self::OPTION_KEY, array() );
+		$stats  = array();
 
-		if ( ! is_array( $stats ) ) {
-			$stats = array();
+		foreach ( is_array( $stored ) ? $stored : array() as $date => $day ) {
+			if ( is_string( $date ) && is_array( $day ) ) {
+				$stats[ $date ] = $this->day_from( $day );
+			}
 		}
 
 		$this->stats_cache = $stats;
@@ -193,7 +204,7 @@ final class StatsService {
 	/**
 	 * Save stats to the database.
 	 *
-	 * @param array $stats The stats array to save.
+	 * @param array<string, DayStats> $stats The stats array to save.
 	 */
 	private function save_stats( array $stats ): void {
 		$this->stats_cache = $stats;
@@ -203,7 +214,7 @@ final class StatsService {
 	/**
 	 * Remove stats older than the retention period.
 	 *
-	 * @param array $stats Stats array (passed by reference).
+	 * @param array<string, DayStats> $stats Stats array (passed by reference).
 	 */
 	private function cleanup_old_data( array &$stats ): void {
 		$cutoff_date = gmdate( 'Y-m-d', strtotime( '-' . self::RETENTION_DAYS . ' days' ) );

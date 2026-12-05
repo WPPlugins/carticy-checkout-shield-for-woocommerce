@@ -7,18 +7,18 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:carticy-dev/admin-ui.git",
-                "reference": "81173ffb0dc9f7f740d0a538acb8b4855e3d36c6"
+                "reference": "2ad7962e54de8782e40f3b6718ed1e857b494955"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/carticy-dev/admin-ui/zipball/81173ffb0dc9f7f740d0a538acb8b4855e3d36c6",
-                "reference": "81173ffb0dc9f7f740d0a538acb8b4855e3d36c6",
+                "url": "https://api.github.com/repos/carticy-dev/admin-ui/zipball/2ad7962e54de8782e40f3b6718ed1e857b494955",
+                "reference": "2ad7962e54de8782e40f3b6718ed1e857b494955",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.0"
             },
-            "time": "2026-06-20T08:40:41+00:00",
+            "time": "2026-11-22T20:13:02+00:00",
             "default-branch": true,
             "type": "library",
             "extra": {
@@ -36,7 +36,7 @@
                     "email": "dev@carticy.com"
                 }
             ],
-            "description": "Unified Carticy admin design system: mount-scoped cv-* tokens and components, React 18 primitives, and the server-validated onboarding framework. Replaces carticy/design-system, carticy/admin-layout, and carticy/admin-components.",
+            "description": "Unified Carticy admin design system: mount-scoped cv-* tokens and components, React 18 primitives, and the server-validated onboarding framework.",
             "support": {
                 "source": "https://github.com/carticy-dev/admin-ui/tree/master",
                 "issues": "https://github.com/carticy-dev/admin-ui/issues"

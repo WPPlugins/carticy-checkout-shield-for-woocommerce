@@ -101,7 +101,7 @@ function carticy_checkout_shield_is_pro() : bool {
  * This function is called by Freemius when the plugin is uninstalled.
  * It respects the user's data deletion preference setting.
  */
-function carticy_checkout_shield_uninstall_cleanup() {
+function carticy_checkout_shield_uninstall_cleanup() : void {
     // Check if user wants data deleted on uninstall.
     // Default to 'no' to preserve data for potential reinstall.
     if ( get_option( 'carticy_checkout_shield_delete_data_on_uninstall', 'no' ) !== 'yes' ) {
@@ -183,7 +183,7 @@ function carticy_checkout_shield_delete_order_meta_on_uninstall() : void {
         'carticy_ccs_context'
     );
     // Handle HPOS (High-Performance Order Storage).
-    if ( class_exists( '\\Automattic\\WooCommerce\\Utilities\\OrderUtil' ) && method_exists( '\\Automattic\\WooCommerce\\Utilities\\OrderUtil', 'custom_orders_table_usage_is_enabled' ) && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
+    if ( class_exists( '\\Automattic\\WooCommerce\\Utilities\\OrderUtil' ) && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
         // HPOS is enabled - delete from wc_orders_meta table.
         $meta_table = $wpdb->prefix . 'wc_orders_meta';
         foreach ( $meta_keys as $meta_key ) {

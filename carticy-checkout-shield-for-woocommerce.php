@@ -3,7 +3,7 @@
  * Plugin Name: Checkout Shield for WooCommerce – Stop Fake Orders, Spam Bots & Card Testing
  * Plugin URI: https://carticy.com/checkout-shield
  * Description: Stops card testing, fake orders and spam bots that bypass CAPTCHA, on classic and block checkout. Pro also protects sign-ups and saved payment methods.
- * Version: 1.5.0
+ * Version: 1.5.1
  * Author: Carticy
  * Author URI: https://carticy.com
  * License: GPL-2.0-or-later
@@ -46,11 +46,32 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 	carticy_checkoutshield_fs()->set_basename( false, __FILE__ );
 } else {
 	// Plugin constants.
-	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.5.0' );
+	define( 'CARTICY_CHECKOUT_SHIELD_VERSION', '1.5.1' );
 	define( 'CARTICY_CHECKOUT_SHIELD_FILE', __FILE__ );
 	define( 'CARTICY_CHECKOUT_SHIELD_PATH', plugin_dir_path( __FILE__ ) );
 	define( 'CARTICY_CHECKOUT_SHIELD_URL', plugin_dir_url( __FILE__ ) );
 	define( 'CARTICY_CHECKOUT_SHIELD_BASENAME', plugin_basename( __FILE__ ) );
+
+	// The Composer autoloader stops the whole site on PHP older than 8.0, so an
+	// older host gets this plugin's notice instead and nothing else is loaded.
+	if ( version_compare( PHP_VERSION, '8.0', '<' ) ) {
+		add_action(
+			'admin_notices',
+			static function (): void {
+				printf(
+					'<div class="notice notice-error"><p>%s</p></div>',
+					esc_html(
+						sprintf(
+							/* translators: %s: Required PHP version */
+							__( 'Checkout Shield requires PHP %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
+							'8.0'
+						)
+					)
+				);
+			}
+		);
+		return;
+	}
 
 	/**
 	 * Load Composer autoloader.
@@ -94,15 +115,6 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 	 */
 	function carticy_checkout_shield_check_requirements(): bool {
 		$errors = array();
-
-		// Check PHP version.
-		if ( version_compare( PHP_VERSION, '8.0', '<' ) ) {
-			$errors[] = sprintf(
-				/* translators: %s: Required PHP version */
-				__( 'Checkout Shield requires PHP %s or higher.', 'carticy-checkout-shield-for-woocommerce' ),
-				'8.0'
-			);
-		}
 
 		// Check WordPress version.
 		if ( version_compare( get_bloginfo( 'version' ), '6.0', '<' ) ) {
@@ -184,8 +196,8 @@ if ( function_exists( 'carticy_checkoutshield_fs' ) ) {
 	/**
 	 * Add plugin action links (Settings, etc.) on the plugins page.
 	 *
-	 * @param array $links Existing plugin action links.
-	 * @return array Modified plugin action links.
+	 * @param array<int|string, string> $links Existing plugin action links.
+	 * @return array<int|string, string> Modified plugin action links.
 	 */
 	function carticy_checkout_shield_plugin_action_links( array $links ): array {
 		$settings_url  = admin_url( 'admin.php?page=checkout-shield&tab=settings' );

@@ -20,10 +20,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Accepts a gateway's own express checkout nonce in place of the proof.
  *
  * Express checkout buttons place the order from a product or cart page,
- * straight to the Store API checkout route. Those pages are never served the
- * proof: planting it there would make every product page uncacheable. Without
- * this, a store whose block checkout has armed would turn away every real
- * Apple Pay or Google Pay order placed from those buttons.
+ * straight to the Store API checkout route. A product page is never served the
+ * proof: planting it there would make every product page uncacheable. (The
+ * cart page is, and the proof reaches the Store API from it, but a gateway's
+ * nonce is accepted there all the same.) Without this, a store whose Store API
+ * is enforced would turn away every real Apple Pay or Google Pay order placed
+ * from those buttons on a product page.
  *
  * The gateways send a WordPress nonce of their own with these requests, printed
  * into the page that shows the button. A request carrying a valid one has loaded

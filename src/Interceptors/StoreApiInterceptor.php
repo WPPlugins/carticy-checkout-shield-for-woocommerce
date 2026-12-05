@@ -15,6 +15,7 @@ use Carticy\CheckoutShield\Services\EventLogService;
 use Carticy\CheckoutShield\Services\ExpressCheckoutService;
 use Carticy\CheckoutShield\Services\LoggingService;
 use Carticy\CheckoutShield\Services\OrderAttributionService;
+use Carticy\CheckoutShield\Services\ProtectionTestProbe;
 use Carticy\CheckoutShield\Services\TokenService;
 use Carticy\CheckoutShield\Services\WhitelistService;
 use WP_Error;
@@ -78,6 +79,13 @@ final class StoreApiInterceptor {
     private ExpressCheckoutService $express_checkout;
 
     /**
+     * Lets the protection test know its request reached this gate.
+     *
+     * @var ProtectionTestProbe
+     */
+    private ProtectionTestProbe $probe;
+
+    /**
      * Constructor.
      *
      * @param DetectionService        $detection_service   Detection service instance.
@@ -87,6 +95,7 @@ final class StoreApiInterceptor {
      * @param EventLogService         $event_log           Event log service instance.
      * @param DisposableEmailService  $disposable          Disposable email service instance.
      * @param ExpressCheckoutService  $express_checkout    Express checkout service instance.
+     * @param ProtectionTestProbe     $probe               Protection test probe.
      */
     public function __construct(
         DetectionService $detection_service,
@@ -95,7 +104,8 @@ final class StoreApiInterceptor {
         OrderAttributionService $attribution_service,
         EventLogService $event_log,
         DisposableEmailService $disposable,
-        ExpressCheckoutService $express_checkout
+        ExpressCheckoutService $express_checkout,
+        ProtectionTestProbe $probe
     ) {
         $this->detection_service = $detection_service;
         $this->logging_service = $logging_service;
@@ -104,6 +114,7 @@ final class StoreApiInterceptor {
         $this->event_log = $event_log;
         $this->disposable = $disposable;
         $this->express_checkout = $express_checkout;
+        $this->probe = $probe;
     }
 
     /**
@@ -143,6 +154,9 @@ final class StoreApiInterceptor {
         if ( $request->get_method() !== 'POST' ) {
             return $result;
         }
+        // Tell the protection test this request reached the gate. Records
+        // only that it was seen; nothing below is affected.
+        $this->probe->note( $request );
         // Check if protection is enabled.
         if ( !Settings::is_on( Settings::ENABLED ) ) {
             return $result;
@@ -198,7 +212,7 @@ final class StoreApiInterceptor {
             // surface or a signing secret too young to trust; the broken-plant
             // excuse never fires here because no server-side render signal exists
             // for this surface. See failure_excuse().
-            $excuse = $this->detection_service->failure_excuse( 'store_api' );
+            $excuse = $this->detection_service->failure_excuse( 'store_api', $this->is_order_pay_route( $route ) );
             if ( '' !== $excuse ) {
                 $this->logging_service->log_detection(
                     'store_api',
@@ -249,7 +263,7 @@ final class StoreApiInterceptor {
         // about whether the submission is genuine -- its proof is valid -- but
         // about what the visit holding that proof has been doing. Off unless a
         // limit is configured.
-        if ( $this->detection_service->is_over_decline_limit( (string) ($detection_context['proof_id'] ?? '') ) ) {
+        if ( $this->detection_service->is_over_decline_limit( $detection_context['proof_id'] ) ) {
             $this->logging_service->log_detection(
                 'store_api',
                 false,
@@ -268,7 +282,7 @@ final class StoreApiInterceptor {
             do_action(
                 'carticy_checkout_shield_velocity_breach',
                 $this->whitelist_service->get_client_ip(),
-                $detection_context['proof_id'] ?? '',
+                $detection_context['proof_id'],
                 EventLogService::SURFACE_STORE_API
             );
             return new WP_Error('ccs_blocked', __( 'Unable to process your request. Please refresh the page and try again.', 'carticy-checkout-shield-for-woocommerce' ), array(
@@ -322,9 +336,9 @@ final class StoreApiInterceptor {
     /**
      * Record a blocked request to the attack timeline.
      *
-     * @param string $reason        Reason code.
-     * @param array  $context       Detection context.
-     * @param array  $checkout_data Optional { email, payment_method }.
+     * @param string                                         $reason        Reason code.
+     * @param array<string, mixed>                           $context       Detection context.
+     * @param array{email?: string, payment_method?: string} $checkout_data Optional checkout data.
      */
     private function record_block( string $reason, array $context, array $checkout_data ) : void {
         $this->event_log->record( EventLogService::SURFACE_STORE_API, $reason, array(
@@ -337,7 +351,7 @@ final class StoreApiInterceptor {
     /**
      * Map a proof verdict to a timeline reason code.
      *
-     * @param array $context Detection context.
+     * @param array<string, mixed> $context Detection context.
      * @return string
      */
     private function proof_reason( array $context ) : string {
